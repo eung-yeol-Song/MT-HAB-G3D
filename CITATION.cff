@@ -11,8 +11,8 @@ identifiers:
     value: 10.5281/zenodo.24421586
     description: "Zenodo archive, all versions"
   - type: doi
-    value: 10.5281/zenodo.24421587
-    description: "Zenodo archive, release v1.0.2"
+    value: 10.5281/zenodo.24690887
+    description: "Zenodo archive, release v1.1.0"
 authors:
   - family-names: Song
     given-names: Eungyeol

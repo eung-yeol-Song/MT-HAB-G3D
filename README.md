@@ -249,7 +249,9 @@ row of those tables changed.
 See `CITATION.cff`. Please cite the article once published; until then cite this repository.
 
 The DOI <https://doi.org/10.5281/zenodo.24421586> covers all versions and resolves to the
-latest one; the version-specific DOI of each release is listed on that Zenodo record.
+latest one. Release v1.1.0, which holds the results of both settings, is archived as
+<https://doi.org/10.5281/zenodo.24690887>; release v1.0.2 (unified configuration only) as
+<https://doi.org/10.5281/zenodo.24421587>.
 
 ## License
 
