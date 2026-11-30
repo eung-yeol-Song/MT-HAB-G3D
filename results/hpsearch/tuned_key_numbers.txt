@@ -1,0 +1,13 @@
+proposed rank on RMSE: 1/14 (among trained 1); best MT-HAB-G3D (proposed) 3.271; proposed 3.271 (reference matrix 3.361)
+proposed rank on PeakRMSE: 2/14 (among trained 1); best Persistence 8.794; proposed 9.393 (reference matrix 9.238)
+proposed rank on R2: 1/14 (among trained 1); best MT-HAB-G3D (proposed) 0.445; proposed 0.445 (reference matrix 0.413)
+proposed rank on F1: 4/14 (among trained 2); best Day-of-year climatology 0.297; proposed 0.172 (reference matrix 0.164)
+proposed rank on AUPRC: 3/14 (among trained 3); best LSTM 0.372; proposed 0.355 (reference matrix 0.360)
+proposed rank on MCC: 1/14 (among trained 1); best MT-HAB-G3D (proposed) 0.104; proposed 0.104 (reference matrix 0.112)
+proposed rank on TSS: 1/14 (among trained 1); best MT-HAB-G3D (proposed) 0.057; proposed 0.057 (reference matrix 0.057)
+paired tests: 88 comparisons; raw p<0.05 favouring proposed 62, against 5; BH q<0.05 favouring 56, against 5
+  against proposed: MLP acc d=-0.0034 p=0.006 q=0.013
+  against proposed: LSTM acc d=-0.0028 p=0.027 q=0.039
+  against proposed: GRU acc d=-0.0037 p=0.002 q=0.005
+  against proposed: CNN-LSTM acc d=-0.0031 p=0.010 q=0.019
+  against proposed: Dilated TCN acc d=-0.0035 p=0.014 q=0.024

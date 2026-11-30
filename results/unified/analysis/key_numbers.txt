@@ -34,7 +34,7 @@ Table7 MT-HAB-G3D (cls only): diverged None fails 0/70 seeds_fail 0 worst 0.153 
 Table7 MT-HAB-G3D + spatial ext.: diverged 0 fails 12/70 seeds_fail 5 worst 0.010  (sd of mean F1 0.071)
 Table8 plus_station_graph: n=10 RMSE 3.995 dRMSE +0.522 p 0.027 | F1 0.160 dF1 -0.007 p 0.770 | AUPRC 0.325 (d -0.034, p 0.004) | val --- | eval n_reg 2949
 Table8 no_station_emb: n=10 RMSE 3.409 dRMSE -0.036 p 0.770 | F1 0.173 dF1 +0.019 p 0.049 | AUPRC 0.350 (d -0.010, p 0.020) | val +0.004 (0.625) | eval n_reg 2949
-Table8 no_log_target: n=10 RMSE 212.089 dRMSE +209.972 p 0.002 | F1 0.173 dF1 +0.028 p 0.160 | AUPRC 0.353 (d -0.007, p 0.492) | val -0.695 (0.002) | eval n_reg 2949
+Table8 no_log_target: n=10 RMSE 3.502 dRMSE +0.094 p 0.232 | F1 0.173 dF1 +0.028 p 0.160 | AUPRC 0.353 (d -0.007, p 0.492) | val +0.006 (0.275) | eval n_reg 2949
 Table8 window_5: n=10 RMSE 3.309 dRMSE -0.145 p 0.037 | F1 0.250 dF1 +0.095 p 0.004 | AUPRC 0.419 (d +0.059, p 0.004) | val +0.003 (1.000) | eval n_reg 3234
 Table8 lam_0.2: n=10 RMSE 3.354 dRMSE -0.021 p 0.846 | F1 0.157 dF1 -0.023 p 0.557 | AUPRC 0.357 (d -0.002, p 0.492) | val -0.001 (0.922) | eval n_reg 2949
 Table8 lam_2.0: n=10 RMSE 3.395 dRMSE -0.037 p 0.770 | F1 0.161 dF1 +0.018 p 0.557 | AUPRC 0.368 (d +0.008, p 0.232) | val -0.009 (0.084) | eval n_reg 2949

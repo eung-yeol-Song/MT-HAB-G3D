@@ -1,7 +1,7 @@
 """Regenerate manuscript Figs. 3-5 from the final runs.
   Fig_3  horizon dependence: Chl-a RMSE, event-adjacent AUPRC and F1 vs lead time
   Fig_4  seed-paired significance grid (12 comparison rows x 8 metrics)
-  Fig_5  component / candidate analysis (Table 8) as paired differences
+  Fig_5  component / candidate analysis as paired differences
 Writes PDF+PNG to $MTHAB_FIG_OUT (default: $MTHAB_ANALYSIS_OUT)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
@@ -60,8 +60,10 @@ for ax, (metric, title) in zip(axes, panels):
                 p = wilcoxon(v[:, h], gbt[metric][:, h]).pvalue
                 if p < 0.05:
                     better = (med[h] < np.median(gbt[metric][:, h])) if metric == "RMSE" else (med[h] > np.median(gbt[metric][:, h]))
-                    ax.annotate("*" if better else "°", (HZ[h], med[h]), textcoords="offset points", xytext=(0, 6 if metric != "RMSE" else -11),
-                                ha="center", fontsize=9, color="tab:red" if better else "tab:green")
+                    # '*' proposed better, green circle GBT better; the circle is placed clear of the GBT curve
+                    off = (0, 6 if metric != "RMSE" else -11) if better else ((-9, 3) if metric == "RMSE" else (0, -11))
+                    ax.annotate("*" if better else "○", (HZ[h], med[h]), textcoords="offset points", xytext=off,
+                                ha="center", fontsize=9 if better else 7, color="tab:red" if better else "tab:green")
     pv = by_h([pers], metric)[0]
     ax.plot(HZ, pv, color="k", ls="-.", marker="x", ms=3.5, lw=0.9, label="Persistence")
     ax.set_title(title, fontsize=8, loc="left"); ax.set_xlabel("lead time (days)"); ax.set_xticks(HZ); ax.set_xticklabels([f"D+{h}" for h in HZ])
@@ -100,7 +102,7 @@ ax.set_title(f"{int(cnt.favour_p05)} of {int(cnt.n_comparisons)} comparisons fav
 fig.tight_layout(); fig.savefig(f"{FIG}/Fig_4.pdf", bbox_inches="tight"); fig.savefig(f"{FIG}/Fig_4.png", dpi=200, bbox_inches="tight")
 
 # ---------------------------------------------------------------- Fig 5 (ablation / candidates, paired differences from the final model)
-ABLROWS = [("plus_station_graph", "+ spatial extension"), ("no_station_emb", "$-$ station embedding"), ("window_5", "$T=5$ window$^{\\ddagger}$"),
+ABLROWS = [("plus_station_graph", "+ spatial extension"), ("no_station_emb", "$-$ station embedding"), ("no_log_target", "$-$ $\\log(1+y)$ target"), ("window_5", "$T=5$ window$^{\\ddagger}$"),
            ("lam_0.2", "$\\lambda=0.2$"), ("lam_2.0", "$\\lambda=2.0$"), ("residual_head", "persistence-anchored head"), ("wbce", "class-weighted BCE"),
            ("plus_doy", "+ day-of-year"), ("plus_rthist", "+ red-tide history"), ("plus_doy_rthist", "+ day-of-year & history")]
 refv = {m: by_h(preds["MT-HAB-G3D (proposed)"], m).mean(1) for m in ["RMSE", "AUPRC", "F1"]}

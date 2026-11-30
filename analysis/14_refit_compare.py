@@ -19,7 +19,7 @@ import json
 from scipy.stats import wilcoxon
 
 ROOT = os.environ.get("MTHAB_REFIT_ROOT", "outputs/refit")
-TREES = {"ref": "outputs", "fixed": f"{ROOT}/fixed", "refit": f"{ROOT}/refit"}
+TREES = {"ref": os.environ.get("MTHAB_REFIT_REF", "outputs"), "fixed": f"{ROOT}/fixed", "refit": f"{ROOT}/refit"}
 FMT = {k: (v[1], v[2]) for k, v in MODELS.items() if k != "MT-HAB-G3D + spatial ext."}
 FMT["MT-HAB-G3D (proposed)"] = ("A_mthab_mse_s{}", 10)
 PROP = "MT-HAB-G3D (proposed)"

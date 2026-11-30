@@ -63,16 +63,35 @@ MODELS = {
 DEAD_HEAD = {"MT-HAB-G3D (cls only)": "reg", "MT-HAB-G3D (reg only)": "cls"}
 
 
-def to_ugl(reg_log):
-    """preds_test.npz stores de-standardised log1p(Chl-a); invert as train.inv_chl."""
+def to_ugl(reg_log, log_target=True):
+    """preds_test.npz stores de-standardised log1p(Chl-a); invert as train.inv_chl.
+    Runs trained without the log(1+y) target store ug/L already and are only clipped."""
+    if not log_target:
+        return np.clip(reg_log, -CHL_MAX, CHL_MAX)
     v = np.clip(reg_log, 0.0, np.log1p(CHL_MAX))
     return np.expm1(v)
+
+
+_LOG_TARGET = {}
+
+
+def log_target_of(base, tag):
+    """Whether the run was trained on a bundle with the log(1+y) target (bundle cfg `log_target`)."""
+    f = f"{base}/{tag}/metrics.json"
+    if not os.path.exists(f):
+        return True
+    bp = json.load(open(f)).get("config", {}).get("bundle")
+    if not bp or not bp.endswith(".npz") or not os.path.exists(bp):   # persistence / climatology runs read the daily table and store log1p values
+        return True
+    if bp not in _LOG_TARGET:
+        _LOG_TARGET[bp] = bool(json.loads(str(np.load(bp, allow_pickle=True)["cfg"])).get("log_target", True))
+    return _LOG_TARGET[bp]
 
 
 def load_pred(base, tag):
     z = np.load(f"{base}/{tag}/preds_test.npz")
     d = {k: z[k] for k in z.files}
-    d["reg_ugl"] = to_ugl(d["reg_raw"])
+    d["reg_ugl"] = to_ugl(d["reg_raw"], log_target_of(base, tag))
     d["date"] = d["date"].astype("datetime64[D]")
     return d
 
@@ -95,6 +114,15 @@ def load_all(models=None, verbose=True):
                 print(f"[note] {name}: {len(runs)}/{n} seeds available")
         elif verbose:
             print(f"[note] {name}: no runs found under {base}/{fmt} - skipped")
+    # drop rows evaluated on a different sample set than the final model (e.g. runs with another
+    # input window); every analysis script indexes them with one mask
+    ref = out.get("MT-HAB-G3D (proposed)")
+    if ref:
+        n_ref = len(ref[0]["m_cls"])
+        for name in [k for k, v in out.items() if len(v[0]["m_cls"]) != n_ref]:
+            if verbose:
+                print(f"[note] {name}: {len(out[name][0]['m_cls'])} test samples vs {n_ref} for the final model - skipped")
+            del out[name]
     return out
 
 

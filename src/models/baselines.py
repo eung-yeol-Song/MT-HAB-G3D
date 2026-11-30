@@ -131,8 +131,11 @@ from .reference import persistence, climatology, histgb, persistence_valid_ancho
 
 
 def build_model(name: str, A_prior: np.ndarray, in_channels=1, num_nodes=9,
-                H=7, Q=1, T=5, dropout=0.1, model_cfg_kwargs=None):
-    """Factory shared by train.py."""
+                H=7, Q=1, T=5, dropout=0.1, model_cfg_kwargs=None, width=1.0):
+    """Factory shared by train.py.
+
+    `width` scales every hidden width of the chosen model (hyperparameter search);
+    1.0 reproduces the reference configuration exactly."""
     from .mthab_g3d import MTHABG3D, ModelConfig
     from ..data.dataset import normalize_adj
 
@@ -140,23 +143,31 @@ def build_model(name: str, A_prior: np.ndarray, in_channels=1, num_nodes=9,
               n_quantiles=Q, dropout=dropout)
     kw.update(model_cfg_kwargs or {})
 
+    def w(c):
+        return max(4, int(round(c * width)))
+
     if name in {"lstm", "gru", "tcn", "transformer", "mlp"}:
-        return SeqBaseline(name, num_nodes, in_channels, hidden=128, layers=2,
+        return SeqBaseline(name, num_nodes, in_channels, hidden=w(128), layers=2,
                            H=H, Q=Q, dropout=dropout, T=T)
     if name == "cnn_lstm":
         from .cnn_lstm import CNNLSTM
         return CNNLSTM(num_nodes=num_nodes, in_channels=in_channels,
-                       conv_channels=(32, 64), hidden=128, layers=2, kernel=3,
+                       conv_channels=(w(32), w(64)), hidden=w(128), layers=2, kernel=3,
                        H=H, Q=Q, dropout=dropout, T=T)
     if name == "stgcn":
         return STGCNLite(normalize_adj(A_prior), num_nodes, in_channels,
-                         hidden=64, H=H, Q=Q, dropout=dropout)
+                         hidden=w(64), H=H, Q=Q, dropout=dropout)
     if name in {"mtgnn", "am_mtgnn", "mtgnn_nograph"}:
         from .mtgnn import MTGNNMulti
         return MTGNNMulti(num_nodes=num_nodes, in_dim=in_channels, seq_len=T, H=H, Q=Q,
+                          conv_channels=w(32), residual_channels=w(32),
+                          skip_channels=w(64), end_channels=w(128),
                           dropout=dropout, use_attention=(name == "am_mtgnn"),
                           use_graph=(name != "mtgnn_nograph"),
                           subgraph_size=min(4, num_nodes))
     if name.startswith("mthab"):
+        if width != 1.0:
+            kw["channels"] = tuple(w(c) for c in kw["channels"])
+            kw["head_hidden"] = w(ModelConfig.head_hidden)
         return MTHABG3D(ModelConfig(**kw), A_prior)
     raise ValueError(f"unknown model {name}")

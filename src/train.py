@@ -356,8 +356,10 @@ def run(args):
             pv = climatology(b, tr, va, horizons)
             pt = climatology(b, tr, te, horizons)
         else:
-            pv = histgb(b, tr, va, horizons, seed=args.seed)
-            pt = histgb(b, tr, te, horizons, seed=args.seed)
+            gbt = dict(max_iter=args.gbt_iter, learning_rate=args.gbt_lr,
+                       max_leaf_nodes=args.gbt_leaves)
+            pv = histgb(b, tr, va, horizons, seed=args.seed, **gbt)
+            pt = histgb(b, tr, te, horizons, seed=args.seed, **gbt)
         for p in (pv, pt):
             p["quant"] = p["reg"][..., None]
         # persistence / climatology / gradient boosting already output levels
@@ -383,7 +385,8 @@ def run(args):
         model = build_model(args.model, b.A, in_channels=C + emb_dim,
                             num_nodes=b.X.shape[2],
                             H=H, Q=args.n_quantiles, T=b.X.shape[1],
-                            dropout=args.dropout, model_cfg_kwargs=model_kwargs)
+                            dropout=args.dropout, model_cfg_kwargs=model_kwargs,
+                            width=args.width_mult)
         from .models.station_embed import StationEmbed
         model = StationEmbed(model, n_stations=len(b.stations), dim=emb_dim)
         dev = resolve_device(getattr(args, "device", "cpu"))
@@ -630,6 +633,16 @@ def run(args):
                 model, b, te, horizons, repeats=args.perm_importance, seed=args.seed,
                 device=dev, batch_size=args.batch_size)
 
+    if model is None and args.save_val_preds:             # non-neural references (search)
+        mu_v, sd_v = chl_scale(b, va)
+        np.savez_compressed(
+            os.path.join(outdir, "preds_val.npz"),
+            prob=pv["prob"], reg_raw=pv["reg"] * sd_v[:, None] + mu_v[:, None],
+            y_cls=b.y_cls[va], m_cls=b.m_cls[va], y_reg_raw=b.y_reg_raw[va],
+            m_reg=b.m_reg[va], station=b.station[va],
+            event_adj_h=_event_adj_h(b, H)[va],
+            date=b.date[va].astype("datetime64[D]").astype(np.int64))
+
     mu, sd = chl_scale(b, te)
     np.savez_compressed(
         os.path.join(outdir, "preds_test.npz"),
@@ -708,6 +721,12 @@ def build_parser():
     p.add_argument("--thr_from", default="",
                    help="metrics.json of a finished run whose decision thresholds are reused")
     p.add_argument("--dropout", type=float, default=0.1)
+    p.add_argument("--width_mult", type=float, default=1.0,
+                   help="hyperparameter search: scales every hidden width of the model "
+                        "(1.0 = reference configuration)")
+    p.add_argument("--gbt_iter", type=int, default=300)
+    p.add_argument("--gbt_lr", type=float, default=0.05)
+    p.add_argument("--gbt_leaves", type=int, default=31)
     p.add_argument("--f1_weight", type=float, default=0.5,
                    help="weight of the classification term in the model-selection "
                         "score; the rest goes to mean R^2")

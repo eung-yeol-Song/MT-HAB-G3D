@@ -71,7 +71,8 @@ def climatology(bundle, idx_train, idx_eval, horizons):
     return {"reg": reg, "prob": prob}
 
 
-def histgb(bundle, idx_train, idx_eval, horizons, seed=0):
+def histgb(bundle, idx_train, idx_eval, horizons, seed=0,
+           max_iter=300, learning_rate=0.05, max_leaf_nodes=31):
     """Histogram gradient boosting on flattened windows (one model per task)."""
     from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
     Xtr = bundle.X[idx_train].reshape(len(idx_train), -1)
@@ -80,15 +81,18 @@ def histgb(bundle, idx_train, idx_eval, horizons, seed=0):
     prob = np.zeros_like(reg)
     for hi, _h in enumerate(horizons):
         mr = bundle.m_reg[idx_train][:, hi]
-        r = HistGradientBoostingRegressor(random_state=seed, max_iter=300, learning_rate=0.05)
+        r = HistGradientBoostingRegressor(random_state=seed, max_iter=max_iter,
+                                          learning_rate=learning_rate,
+                                          max_leaf_nodes=max_leaf_nodes)
         r.fit(Xtr[mr], bundle.y_reg[idx_train][mr, hi])
         reg[:, hi] = r.predict(Xev)
 
         mc = bundle.m_cls[idx_train][:, hi]
         ytr = bundle.y_cls[idx_train][mc, hi]
         if ytr.sum() >= 5:
-            c = HistGradientBoostingClassifier(random_state=seed, max_iter=300,
-                                               learning_rate=0.05,
+            c = HistGradientBoostingClassifier(random_state=seed, max_iter=max_iter,
+                                               learning_rate=learning_rate,
+                                               max_leaf_nodes=max_leaf_nodes,
                                                class_weight="balanced")
             c.fit(Xtr[mc], ytr)
             prob[:, hi] = c.predict_proba(Xev)[:, 1]

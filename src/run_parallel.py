@@ -176,6 +176,10 @@ def job_cmd(j, a, device, threads):
                 cmd.append(f"--{k}")
         else:
             cmd += [f"--{k}", str(v)]
+    # validation-selected configuration of the row's model (single-task controls: that of the
+    # proposed model); same flags and formatting as src/run_hpsearch.py
+    for k, v in getattr(a, "_sel", {}).get(j["over"]["model"], {}).items():
+        cmd += [f"--{k}", f"{v:g}"]
     return cmd
 
 
@@ -192,6 +196,8 @@ def worker(slots, jobs_q, a, state):
         env = dict(os.environ)
         if device == "cpu" and threads:
             env.update(OMP_NUM_THREADS=str(threads), MKL_NUM_THREADS=str(threads))
+        if a.selection and j["name"] == "histgb":        # as in src/run_hpsearch.py
+            env.update(OMP_NUM_THREADS="8")
         try:
             r = subprocess.run(job_cmd(j, a, device, threads if device == "cpu" else 0),
                                capture_output=True, text=True, env=env, cwd=os.getcwd())
@@ -300,10 +306,14 @@ def main():
     ap.add_argument("--refit", action="store_true", help="fit on train + validation (see src.train)")
     ap.add_argument("--thr_from", default="",
                     help="run directory whose per-run decision thresholds are reused (same tags)")
+    ap.add_argument("--selection", default="",
+                    help="selection.json of the hyperparameter search: every trained row is run at the "
+                         "validation-selected configuration of its model")
     ap.add_argument("--fresh_csv", action="store_true",
                     help="rebuild the CSVs from metrics.json only, ignoring old rows")
     a = ap.parse_args()
     seed_guard(a.seeds, "run_parallel")
+    a._sel = ({m: v["config"] for m, v in json.load(open(a.selection)).items()} if a.selection else {})
 
     gpu_w, cpu_w, cores = autodetect()
     if not a.auto:
@@ -387,6 +397,7 @@ def main():
                               cpu_workers=cpu_w, epochs=a.epochs,
                               patience=a.patience, station_emb=a.station_emb,
                               deterministic=not a.nondeterministic,
+                              selection=a.selection,
                               failed=state["failed"]))
     if state["failed"]:
         sys.exit(1)
