@@ -7,8 +7,9 @@ outputs/
 *.pid
 smoke.log
 
-# raw monitoring data (not redistributed)
+# working copies of the monitoring data (the daily table is stored in data/)
 daily_station_day.csv
+!data/daily_station_day.csv
 *.parquet
 
 # python

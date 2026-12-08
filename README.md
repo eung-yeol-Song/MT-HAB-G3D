@@ -6,6 +6,8 @@ Code, run manifests and result tables for the manuscript
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24421586.svg)](https://doi.org/10.5281/zenodo.24421586)
 
+**Data:** [`data/daily_station_day.csv`](data/daily_station_day.csv) ([direct download](https://github.com/eung-yeol-Song/MT-HAB-G3D/raw/main/data/daily_station_day.csv), 6.3 MB); columns and sources in [`data/README.md`](data/README.md).
+
 The repository contains everything needed to rebuild every table and figure of the
 revised manuscript from the daily station table: data preparation, the proposed
 MT-HAB-G3D model, thirteen comparison models, two single-task controls, the per-model
@@ -127,15 +129,24 @@ predates the device unification, so use `analysis/table8_ablation.csv`), `stage2
 
 ## Data
 
-The daily station table (`daily_station_day.csv`: 17 coastal stations, 2015–2020, eight
-water-quality variables plus the red-tide report history) is **not redistributed here**.
+**Download:** [`data/daily_station_day.csv`](data/daily_station_day.csv) (6.3 MB; direct link
+<https://github.com/eung-yeol-Song/MT-HAB-G3D/raw/main/data/daily_station_day.csv>)
+
+This daily station table is the input of every experiment: 17 coastal stations, 2015–2020,
+eight water-quality variables and the red-tide report history. Columns, sources and the
+dataset page of each station are listed in [`data/README.md`](data/README.md). Copy the file
+to `outputs/` and the pipeline below rebuilds the bundle and all runs:
+
+```bash
+mkdir -p outputs && cp data/daily_station_day.csv outputs/
+```
+
 The water-quality observations come from the Marine Water Quality Automatic Monitoring
-Network operated by the Korea Marine Environment Management Corporation (KOEM) and are
-published through the Marine Environment Information System (MEIS, <https://meis.go.kr>);
-the red-tide reports come from the Red Tide Information System of the National Institute of
-Fisheries Science (NIFS, <https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>). The manuscript's Data
-availability section states how to obtain them. Once the file is placed at `outputs/daily_station_day.csv`, the
-pipeline below rebuilds the bundle and all runs.
+Network operated by the Korea Marine Environment Management Corporation (KOEM), published
+through the Marine Environment Information System (MEIS, <https://meis.go.kr>) and the Public
+Data Portal (<https://www.data.go.kr>); the red-tide reports come from the Red Tide
+Information System of the National Institute of Fisheries Science (NIFS,
+<https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>).
 
 Per-seed predictions and model weights (`preds_test.npz`, `model_state.pt`, ~0.5 GB in
 total) are archived with the manuscript's data deposit (DOI to be added) rather than in
