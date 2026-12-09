@@ -29,31 +29,32 @@ An empty cell is a day without a valid daily value.
 ## Sources
 
 The water-quality records are measured by the Korea Marine Environment Management Corporation
-(KOEM) and published through the Marine Environment Information System (MEIS,
-<https://meis.go.kr>) and the Public Data Portal (<https://www.data.go.kr>, one dataset per
-station, listed below; free of charge, no restriction on the scope of use). The red-tide
-reports come from the Red Tide Information System of the National Institute of Fisheries
-Science (NIFS, <https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>).
+(KOEM) and distributed through the Marine Environment Information System (MEIS,
+<https://meis.go.kr>). The red-tide reports come from the Red Tide Information System of the
+National Institute of Fisheries Science (NIFS,
+<https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>).
 
-| Station (file) | Station (manuscript) | Public Data Portal dataset |
-|---|---|---|
-| 인천송도 | Incheon-Songdo | <https://www.data.go.kr/data/15068986/fileData.do> |
-| 시화조력 | Sihwa-tidal | <https://www.data.go.kr/data/15044187/fileData.do> |
-| 시화반월 | Sihwa-Banwol | <https://www.data.go.kr/data/15044188/fileData.do> |
-| 금강하구 | Geum estuary | <https://www.data.go.kr/data/15044195/fileData.do> |
-| 새만금 | Saemangeum | <https://www.data.go.kr/data/15068988/fileData.do> |
-| 영산영암 | Yeongsan-Yeongam | <https://www.data.go.kr/data/15044185/fileData.do> |
-| 영산목포 | Yeongsan-Mokpo | <https://www.data.go.kr/data/15044186/fileData.do> |
-| 광양망덕 | Gwangyang-Mangdeok | <https://www.data.go.kr/data/15044197/fileData.do> |
-| 광양초남 | Gwangyang-Chonam | <https://www.data.go.kr/data/15044196/fileData.do> |
-| 광양적량 | Gwangyang-Jeokryang | <https://www.data.go.kr/data/15068989/fileData.do> |
-| 마산양덕 | Masan-Yangdeok | <https://www.data.go.kr/data/15044190/fileData.do> |
-| 마산봉암 | Masan-Bongam | <https://www.data.go.kr/data/15044192/fileData.do> |
-| 마산삼귀 | Masan-Samgwi | <https://www.data.go.kr/data/15044191/fileData.do> |
-| 울산온산 | Ulsan-Onsan | <https://www.data.go.kr/data/15068985/fileData.do> |
-| 부산수영 | Busan-Suyeong | <https://www.data.go.kr/data/15044189/fileData.do> |
-| 낙동을숙 | Nakdong-Eulsuk | <https://www.data.go.kr/data/15044193/fileData.do> |
-| 낙동명지 | Nakdong-Myeongji | <https://www.data.go.kr/data/15044194/fileData.do> |
+## Stations
+
+| Station (file) | Station (manuscript) |
+|---|---|
+| 인천송도 | Incheon-Songdo |
+| 시화조력 | Sihwa-tidal |
+| 시화반월 | Sihwa-Banwol |
+| 금강하구 | Geum estuary |
+| 새만금 | Saemangeum |
+| 영산영암 | Yeongsan-Yeongam |
+| 영산목포 | Yeongsan-Mokpo |
+| 광양망덕 | Gwangyang-Mangdeok |
+| 광양초남 | Gwangyang-Chonam |
+| 광양적량 | Gwangyang-Jeokryang |
+| 마산양덕 | Masan-Yangdeok |
+| 마산봉암 | Masan-Bongam |
+| 마산삼귀 | Masan-Samgwi |
+| 울산온산 | Ulsan-Onsan |
+| 부산수영 | Busan-Suyeong |
+| 낙동을숙 | Nakdong-Eulsuk |
+| 낙동명지 | Nakdong-Myeongji |
 
 The monitoring data and the red-tide reports remain subject to the terms of KOEM and NIFS and
 are not covered by the MIT license of the code.

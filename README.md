@@ -133,8 +133,8 @@ predates the device unification, so use `analysis/table8_ablation.csv`), `stage2
 <https://github.com/eung-yeol-Song/MT-HAB-G3D/raw/main/data/daily_station_day.csv>)
 
 This daily station table is the input of every experiment: 17 coastal stations, 2015–2020,
-eight water-quality variables and the red-tide report history. Columns, sources and the
-dataset page of each station are listed in [`data/README.md`](data/README.md). Copy the file
+eight water-quality variables and the red-tide report history. Columns, sources and station
+names are listed in [`data/README.md`](data/README.md). Copy the file
 to `outputs/` and the pipeline below rebuilds the bundle and all runs:
 
 ```bash
@@ -142,10 +142,10 @@ mkdir -p outputs && cp data/daily_station_day.csv outputs/
 ```
 
 The water-quality observations come from the Marine Water Quality Automatic Monitoring
-Network operated by the Korea Marine Environment Management Corporation (KOEM), published
-through the Marine Environment Information System (MEIS, <https://meis.go.kr>) and the Public
-Data Portal (<https://www.data.go.kr>); the red-tide reports come from the Red Tide
-Information System of the National Institute of Fisheries Science (NIFS,
+Network operated by the Korea Marine Environment Management Corporation (KOEM), distributed
+through the Marine Environment Information System (MEIS, <https://meis.go.kr>); the red-tide
+reports come from the Red Tide Information System of the National Institute of Fisheries
+Science (NIFS,
 <https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>).
 
 Per-seed predictions and model weights (`preds_test.npz`, `model_state.pt`, ~0.5 GB in
