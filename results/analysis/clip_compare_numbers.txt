@@ -1,0 +1,32 @@
+test windows 3712; with a clipped input 291 (7.8%); with a clipped Chl-a input 10
+paired seeds [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] | devices ['cpu'] | runtime median 8431 s
+target values over D+1..D+7: not clipped 19109 | clipped input 1344 | clipped Chl-a input 70
+peak samples over D+1..D+7: not clipped 1917 | clipped input 131
+epochs run, median: with clipping 24 (22-30), without 26 (22-29)
+zero-F1 cells (lead x seed): with clipping 1/70, without 0/70
+              metric  clip_median  clip_sd  none_median  none_sd  diff_mean  none_lower_in  seeds  wilcoxon_p   bh_q
+                RMSE       3.3294   0.0937       3.3633   0.0897     0.0128              5     10      0.8457 1.0000
+                 MAE       1.6427   0.0634       1.6455   0.0572     0.0058              5     10      0.9219 1.0000
+                  R2       0.4263   0.0334       0.4111   0.0314    -0.0046              5     10      0.9219 1.0000
+            PeakRMSE       9.2409   0.2973       9.3609   0.4163     0.1007              5     10      0.8457 1.0000
+                 TA1       0.5578   0.0191       0.5546   0.0239     0.0000              6     10      0.8457 1.0000
+               AUPRC       0.2465   0.0207       0.2532   0.0121     0.0066              4     10      0.4316 0.9496
+                  F1       0.1902   0.0354       0.2001   0.0154     0.0178              5     10      0.3223 0.7878
+           precision       0.3002   0.0550       0.3577   0.0157     0.0607              1     10      0.0195 0.1432
+                 POD       0.1397   0.0406       0.1482   0.0190     0.0050              5     10      1.0000 1.0000
+                 MCC       0.0803   0.0365       0.1128   0.0122     0.0418              1     10      0.0098 0.1074
+                 TSS       0.0608   0.0252       0.0764   0.0124     0.0266              1     10      0.0059 0.1074
+          AUPRC_full       0.0969   0.0248       0.1159   0.0117     0.0133              3     10      0.0645 0.2363
+            FA_month       0.1069   0.0374       0.0816   0.0230    -0.0318              8     10      0.0371 0.1633
+            RMSE_D+1       2.6146   0.2041       2.6936   0.1397    -0.0222              6     10      0.7695 1.0000
+        PeakRMSE_D+1       7.5226   0.5471       7.6432   0.4493    -0.0165              6     10      1.0000 1.0000
+            RMSE_D+7       3.7405   0.1193       3.8134   0.1156     0.0389              3     10      0.2754 0.7573
+        PeakRMSE_D+7      10.4045   0.3285      10.4042   0.4826     0.1302              4     10      0.4922 0.9844
+    RMSE_not_clipped       3.3665   0.1037       3.3895   0.0918     0.0130              5     10      0.8457 1.0000
+    RMSE_clipped_any       3.2316   0.2162       3.2223   0.1719     0.0270              4     10      0.6953 1.0000
+    RMSE_clipped_chl       5.0733   0.6728       3.8522   1.2489    -1.1684              8     10      0.0371 0.1633
+PeakRMSE_not_clipped       9.3085   0.3247       9.4589   0.4113     0.0690              5     10      0.7695 1.0000
+PeakRMSE_clipped_any       8.1908   1.0593       8.9630   0.8977     0.6523              2     10      0.2324 0.7305
+               val_S       0.4076   0.0124       0.3885   0.0095    -0.0209             10     10      0.0020    NaN
+stored runs of the proposed model, median over seeds: RMSE 3.308 PeakRMSE 9.132 AUPRC 0.248 F1 0.194 MCC 0.089 TSS 0.061
+clipped arm of this comparison,   median over seeds: RMSE 3.329 PeakRMSE 9.241 AUPRC 0.247 F1 0.190 MCC 0.080 TSS 0.061

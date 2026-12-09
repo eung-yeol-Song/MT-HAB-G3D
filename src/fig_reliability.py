@@ -19,8 +19,7 @@ H = [f"D+{h}" for h in range(1, 8)]
 LABEL = {"climatology":"Climatology","histgb":"GBT","mlp":"MLP","lstm":"LSTM",
          "gru":"GRU","cnn_lstm":"CNN-LSTM","tcn":"TCN","transformer":"Transformer",
          "stgcn":"ST-GCN","mtgnn":"MTGNN","am_mtgnn":"AM-MTGNN",
-         "mtgnn_nograph":"MTGNN (no graph)","mthab_mse":"MT-HAB-G3D",
-         "persistence":"Persistence","mthab_cls_only":"MT-HAB (cls only)","mthab_reg_only":"MT-HAB (reg only)"}
+         "mtgnn_nograph":"MTGNN (no graph)","mthab_mse":"MT-HAB-G3D"}
 PROP = "mthab_mse"
 INK, MUTED, GRID = "#111111", "#5A5A5A", "#CFCFCF"
 

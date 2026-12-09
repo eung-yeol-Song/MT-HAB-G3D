@@ -29,7 +29,7 @@ An empty cell is a day without a valid daily value.
 ## Sources
 
 The water-quality records are measured by the Korea Marine Environment Management Corporation
-(KOEM) and distributed through the Marine Environment Information System (MEIS,
+(KOEM) and distributed through the Marine Environmental Information System (MEIS,
 <https://meis.go.kr>). The red-tide reports come from the Red Tide Information System of the
 National Institute of Fisheries Science (NIFS,
 <https://www.nifs.go.kr/portal/pcon0000040/systA/actionConts.do>).

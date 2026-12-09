@@ -32,7 +32,7 @@ from torch.utils.data import DataLoader, TensorDataset, WeightedRandomSampler
 from .data.dataset import Bundle, WQ_VARS, NODE_VARS, CHL_IDX
 from .losses import build_objective
 from .metrics import summarize, best_threshold
-from .models.baselines import build_model, persistence, climatology, histgb, persistence_valid_anchor
+from .models.baselines import build_model, persistence, climatology, histgb
 
 
 # --------------------------------------------------------------------------- #
@@ -223,8 +223,7 @@ def evaluate_split(b: Bundle, idx, pred, thr, horizons, quantiles=None,
         # ---- classification ------------------------------------------------
         m = b.m_cls[idx][:, hi]
         if event_only:
-            ea = getattr(b, "event_adj_h", None)      # revision: each horizon scored on its own event window
-            m = m & (ea[idx][:, hi] if ea is not None else b.event_adj[idx])
+            m = m & b.event_adj[idx]
         y_c = b.y_cls[idx][m, hi]
         p_c = pred["prob"][m, hi]
         st = b.station[idx][m]
@@ -244,73 +243,6 @@ def evaluate_split(b: Bundle, idx, pred, thr, horizons, quantiles=None,
     return res
 
 
-def _event_adj_h(b: Bundle, H: int):
-    """Per-horizon event membership; falls back to the legacy D+1-anchored mask."""
-    ea = getattr(b, "event_adj_h", None)
-    return ea if ea is not None else np.repeat(b.event_adj[:, None], H, 1)
-
-
-# --------------------------------------------------------------------------- #
-def permutation_importance(model, b: Bundle, idx, horizons, repeats=5, seed=0, device=None,
-                           batch_size=512):
-    """Model-agnostic importance of each VARIABLE NODE (revision, R1-G2).
-
-    The node's whole input block (all T frames, all channels) is permuted across
-    samples, the model re-predicts, and the loss of full-year AUPRC (red tide) and
-    the increase of RMSE in ug/L (Chl-a) are recorded per horizon.  Only the centre
-    station's nodes are permuted when neighbour blocks are present.
-    """
-    from .metrics import regression_metrics, auprc
-    rng = np.random.default_rng(seed)
-    mu, sd = chl_scale(b, idx)
-
-    def score(pred):
-        au, rm = [], []
-        for hi in range(len(horizons)):
-            m = b.m_cls[idx][:, hi]
-            a_ = auprc(b.y_cls[idx][m, hi], pred["prob"][m, hi])
-            au.append(0.0 if np.isnan(a_) else float(a_))
-            mr = b.m_reg[idx][:, hi]
-            rm.append(regression_metrics(b.y_reg_raw[idx][mr, hi],
-                                         inv_chl(b, pred["reg"][mr, hi], mu[mr], sd[mr]))["RMSE"])
-        return np.array(au, float), np.array(rm, float)
-
-    au0, rm0 = score(predict(model, b, idx, batch_size, device=device))
-    X0 = b.X[idx].copy()
-    n_nodes = min(b.X.shape[2], len(NODE_VARS))
-    out = {"base_AUPRC": au0.tolist(), "base_RMSE": rm0.tolist(), "repeats": int(repeats),
-           "node_order": list(NODE_VARS[:n_nodes]), "per_node": {}}
-    try:
-        for v in range(n_nodes):
-            d_au, d_rm = [], []
-            for _ in range(repeats):
-                Xp = X0.copy()
-                perm = rng.permutation(len(idx))
-                Xp[:, :, v, :] = X0[perm][:, :, v, :]
-                b.X[idx] = Xp
-                au, rm = score(predict(model, b, idx, batch_size, device=device))
-                d_au.append(au0 - au)
-                d_rm.append(rm - rm0)
-            out["per_node"][NODE_VARS[v]] = {"dAUPRC": np.mean(d_au, 0).tolist(),
-                                             "dAUPRC_sd": np.std(d_au, 0).tolist(),
-                                             "dRMSE": np.mean(d_rm, 0).tolist(),
-                                             "dRMSE_sd": np.std(d_rm, 0).tolist()}
-    finally:
-        b.X[idx] = X0
-    return out
-
-
-def export_learned_params(model):
-    """Interpretable parameters (revision, R1-G2 / R2-m4): per-block residual adjacency masks
-    (Eq. 3, `res_mask`), temporal-lag gates (Eq. 7, `alpha_t`) and the station embedding."""
-    out = {}
-    for name, prm in model.named_parameters():
-        if name.endswith("res_mask") or name.endswith("alpha_t") or name.endswith("emb.weight"):
-            out[name] = prm.detach().cpu().numpy().tolist()
-    return out
-
-
-# --------------------------------------------------------------------------- #
 def run(args):
     t0 = time.time()
     if getattr(args, "threads", 0) and args.threads > 0:
@@ -326,16 +258,6 @@ def run(args):
     anchor = np.zeros(len(b.X), np.float32)
 
     tr, va, te = b.idx("train"), b.idx("val"), b.idx("test")
-    # refit protocol (revision, 2026-11-10): every setting is frozen beforehand on the
-    # validation year; the model is then fitted on train + validation for a FIXED number of
-    # epochs (--stop_epoch, no early stopping, no checkpoint selection) and scored on test.
-    # Decision thresholds cannot be re-fitted (no held-out year is left), so they are read
-    # from the matching train-only run (--thr_from).  --stop_epoch alone (without --refit)
-    # gives the train-only control with the same epoch budget.
-    _refit = bool(getattr(args, "refit", False))
-    _stop = int(getattr(args, "stop_epoch", 0) or 0)
-    if _refit:
-        tr = np.sort(np.concatenate([tr, va]))
     if args.residual:                      # learn the day-to-day increment
         b.y_reg = b.y_reg - chl_anchor(b)[:, None]
     C = b.X.shape[-1]
@@ -349,17 +271,12 @@ def run(args):
     if args.model in {"persistence", "climatology", "histgb"}:
         if args.model == "persistence":
             pv, pt = persistence(b, va, horizons), persistence(b, te, horizons)
-            # score Chl-a persistence only where the day-D anchor was observed
-            b.m_reg[va] &= persistence_valid_anchor(b, va)[:, None]
-            b.m_reg[te] &= persistence_valid_anchor(b, te)[:, None]
         elif args.model == "climatology":
             pv = climatology(b, tr, va, horizons)
             pt = climatology(b, tr, te, horizons)
         else:
-            gbt = dict(max_iter=args.gbt_iter, learning_rate=args.gbt_lr,
-                       max_leaf_nodes=args.gbt_leaves)
-            pv = histgb(b, tr, va, horizons, seed=args.seed, **gbt)
-            pt = histgb(b, tr, te, horizons, seed=args.seed, **gbt)
+            pv = histgb(b, tr, va, horizons, seed=args.seed)
+            pt = histgb(b, tr, te, horizons, seed=args.seed)
         for p in (pv, pt):
             p["quant"] = p["reg"][..., None]
         # persistence / climatology / gradient boosting already output levels
@@ -368,8 +285,6 @@ def run(args):
             m = b.m_cls[va][:, hi]
             t_, _ = best_threshold(b.y_cls[va][m, hi], pv["prob"][m, hi])
             thr.append(t_)
-        if getattr(args, "thr_from", ""):
-            thr = [float(t) for t in json.load(open(args.thr_from))["thresholds"]]
         history = {}
         model = None
     else:
@@ -385,8 +300,7 @@ def run(args):
         model = build_model(args.model, b.A, in_channels=C + emb_dim,
                             num_nodes=b.X.shape[2],
                             H=H, Q=args.n_quantiles, T=b.X.shape[1],
-                            dropout=args.dropout, model_cfg_kwargs=model_kwargs,
-                            width=args.width_mult)
+                            dropout=args.dropout, model_cfg_kwargs=model_kwargs)
         from .models.station_embed import StationEmbed
         model = StationEmbed(model, n_stations=len(b.stations), dim=emb_dim)
         dev = resolve_device(getattr(args, "device", "cpu"))
@@ -395,8 +309,8 @@ def run(args):
         if args.horizon_weight_decay > 0:
             hw = torch.tensor([args.horizon_weight_decay ** (h - 1) for h in horizons],
                               dtype=torch.float32)
-        # revision (R2-M2): single-task controls share the backbone, heads, budget and
-        # selection protocol; only the loss weights (and the selection score) change.
+        # single-task controls share the backbone, heads, budget and selection protocol;
+        # only the loss weights (and the selection score) change.
         lam_eff, cls_w = args.lam, 1.0
         if args.task == "cls":
             lam_eff = 0.0
@@ -409,27 +323,8 @@ def run(args):
         obj.to(dev)
 
         params = list(model.parameters()) + list(obj.parameters())
-        # stage-3 (revision): optional decoupled weight decay, a cosine period shorter than
-        # the epoch budget, an exponential moving average of the weights and averaging of
-        # the top-k validation checkpoints.  All default to OFF, which leaves the reference
-        # run bit-identical.
-        if getattr(args, "opt", "adam") == "adamw":
-            opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=args.wd)
-        else:
-            opt = torch.optim.Adam(params, lr=args.lr, weight_decay=args.wd)
-        _tm = int(getattr(args, "sched_tmax", 0) or 0)
-        if _tm > 0:
-            import math
-            sched = torch.optim.lr_scheduler.LambdaLR(
-                opt, lambda e: 0.02 + 0.98 * 0.5 * (1.0 + math.cos(math.pi * min(e, _tm) / _tm)))
-        else:
-            sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
-        _ema_d = float(getattr(args, "ema", 0.0) or 0.0)
-        ema, n_upd = None, 0
-        if _ema_d > 0:
-            ema = {k: v.detach().clone() for k, v in model.state_dict().items()}
-        _topk_n = int(getattr(args, "avg_topk", 0) or 0)
-        top_states = []                                   # [(score, state)] best first
+        opt = torch.optim.Adam(params, lr=args.lr, weight_decay=args.wd)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs)
 
         dl_tr = make_loader(b, tr, args.batch_size, True, args.pos_sampler,
                             pos_weight_cap=getattr(args, "pos_weight_cap", 0.0),
@@ -448,27 +343,13 @@ def run(args):
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(params, args.clip)
                 opt.step()
-                if ema is not None:
-                    n_upd += 1
-                    d_ = min(_ema_d, (1.0 + n_upd) / (10.0 + n_upd))
-                    with torch.no_grad():
-                        for k_, v_ in model.state_dict().items():
-                            if v_.dtype.is_floating_point:
-                                ema[k_].mul_(d_).add_(v_.detach(), alpha=1.0 - d_)
-                            else:
-                                ema[k_].copy_(v_)
                 agg.append((float(loss.detach()), parts["cls"], parts["reg"]))
             sched.step()
             a = np.mean(agg, 0)
             obj.update_dwa(a[1], a[2])
 
-            if ema is not None:                           # score the averaged weights
-                _raw = {k: v.detach().clone() for k, v in model.state_dict().items()}
-                model.load_state_dict(ema)
             pv = add_anchor(predict(model, b, va, args.batch_size, device=dev),
                             b, va, args.residual)
-            if ema is not None:
-                model.load_state_dict(_raw)
             from .metrics import classification_metrics, regression_metrics, auprc
 
             # --------------------------------------------------------------
@@ -518,18 +399,9 @@ def run(args):
             history["val_loss"].append({"F1": f1v, "RMSE": rm["RMSE"], "R2": rm["R2"],
                                         "cls_sel": cls_v, "reg_sel": reg_v})
 
-            if _stop > 0:                                 # fixed budget: last epoch, no selection
-                if ep + 1 >= _stop:
-                    break
-                continue
-            _cur = ema if ema is not None else model.state_dict()
-            if _topk_n > 1 and np.isfinite(score):
-                top_states.append((float(score), {k: v.detach().clone() for k, v in _cur.items()}))
-                top_states.sort(key=lambda t: -t[0])
-                del top_states[_topk_n:]
             if score > best + 1e-5:
                 best, patience = score, 0
-                best_state = {k: v.detach().clone() for k, v in _cur.items()}
+                best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
             else:
                 patience += 1
                 if patience >= args.patience:
@@ -540,13 +412,6 @@ def run(args):
 
         if best_state is not None:
             model.load_state_dict(best_state)
-        if _topk_n > 1 and len(top_states) > 1:           # uniform average of the top-k checkpoints
-            avg = {}
-            for k_ in top_states[0][1]:
-                vs = [st[k_] for _, st in top_states]
-                avg[k_] = (torch.stack([v.float() for v in vs]).mean(0).to(vs[0].dtype)
-                           if vs[0].dtype.is_floating_point else vs[0])
-            model.load_state_dict(avg)
 
         pv = add_anchor(predict(model, b, va, args.batch_size, args.mc_dropout, dev),
                         b, va, args.residual)
@@ -555,8 +420,6 @@ def run(args):
             m = b.m_cls[va][:, hi]
             t_, _ = best_threshold(b.y_cls[va][m, hi], pv["prob"][m, hi])
             thr.append(t_)
-        if getattr(args, "thr_from", ""):                 # thresholds frozen on the train-only run
-            thr = [float(t) for t in json.load(open(args.thr_from))["thresholds"]]
         pt = add_anchor(predict(model, b, te, args.batch_size, args.mc_dropout, dev),
                         b, te, args.residual)
 
@@ -614,34 +477,6 @@ def run(args):
     if model is not None and hasattr(model, "learned_adjacency"):
         metrics["learned_adjacency"] = model.learned_adjacency().tolist()
         metrics["node_order"] = NODE_VARS
-    metrics["task"] = args.task
-    if model is not None:
-        metrics["learned_params"] = export_learned_params(model)
-        if args.save_state:
-            torch.save(model.state_dict(), os.path.join(outdir, "model_state.pt"))
-        if args.save_val_preds:
-            mu_v, sd_v = chl_scale(b, va)
-            np.savez_compressed(
-                os.path.join(outdir, "preds_val.npz"),
-                prob=pv["prob"], reg_raw=pv["reg"] * sd_v[:, None] + mu_v[:, None],
-                y_cls=b.y_cls[va], m_cls=b.m_cls[va], y_reg_raw=b.y_reg_raw[va],
-                m_reg=b.m_reg[va], station=b.station[va],
-                event_adj_h=_event_adj_h(b, H)[va],
-                date=b.date[va].astype("datetime64[D]").astype(np.int64))
-        if args.perm_importance > 0:
-            metrics["permutation_importance"] = permutation_importance(
-                model, b, te, horizons, repeats=args.perm_importance, seed=args.seed,
-                device=dev, batch_size=args.batch_size)
-
-    if model is None and args.save_val_preds:             # non-neural references (search)
-        mu_v, sd_v = chl_scale(b, va)
-        np.savez_compressed(
-            os.path.join(outdir, "preds_val.npz"),
-            prob=pv["prob"], reg_raw=pv["reg"] * sd_v[:, None] + mu_v[:, None],
-            y_cls=b.y_cls[va], m_cls=b.m_cls[va], y_reg_raw=b.y_reg_raw[va],
-            m_reg=b.m_reg[va], station=b.station[va],
-            event_adj_h=_event_adj_h(b, H)[va],
-            date=b.date[va].astype("datetime64[D]").astype(np.int64))
 
     mu, sd = chl_scale(b, te)
     np.savez_compressed(
@@ -650,7 +485,6 @@ def run(args):
         quant_raw=pt["quant"] * sd[:, None, None] + mu[:, None, None],
         y_cls=b.y_cls[te], m_cls=b.m_cls[te], y_reg_raw=b.y_reg_raw[te],
         m_reg=b.m_reg[te], station=b.station[te], event_adj=b.event_adj[te],
-        event_adj_h=_event_adj_h(b, H)[te],
         date=b.date[te].astype("datetime64[D]").astype(np.int64), thr=np.array(thr))
     json.dump(metrics, open(os.path.join(outdir, "metrics.json"), "w"), indent=1)
     json.dump(history, open(os.path.join(outdir, "history.json"), "w"), indent=1)
@@ -703,30 +537,7 @@ def build_parser():
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--wd", type=float, default=1e-4)
     p.add_argument("--clip", type=float, default=5.0)
-    p.add_argument("--opt", default="adam", choices=["adam", "adamw"],
-                   help="adamw = decoupled weight decay (stage-3 candidate)")
-    p.add_argument("--sched_tmax", type=int, default=0,
-                   help="cosine period in epochs, held at 2%% of lr afterwards; 0 = --epochs (reference)")
-    p.add_argument("--ema", type=float, default=0.0,
-                   help="decay of an exponential moving average of the weights; validation, "
-                        "checkpoint selection and test use the averaged weights. 0 = off")
-    p.add_argument("--avg_topk", type=int, default=0,
-                   help="average the weights of the k best validation checkpoints. 0/1 = off")
-    p.add_argument("--refit", action="store_true",
-                   help="fit on train + validation (use with --stop_epoch and --thr_from); the "
-                        "validation numbers logged during such a run are in-sample")
-    p.add_argument("--stop_epoch", type=int, default=0,
-                   help="train exactly this many epochs and keep the last weights (no early "
-                        "stopping, no checkpoint selection). 0 = off (reference)")
-    p.add_argument("--thr_from", default="",
-                   help="metrics.json of a finished run whose decision thresholds are reused")
     p.add_argument("--dropout", type=float, default=0.1)
-    p.add_argument("--width_mult", type=float, default=1.0,
-                   help="hyperparameter search: scales every hidden width of the model "
-                        "(1.0 = reference configuration)")
-    p.add_argument("--gbt_iter", type=int, default=300)
-    p.add_argument("--gbt_lr", type=float, default=0.05)
-    p.add_argument("--gbt_leaves", type=int, default=31)
     p.add_argument("--f1_weight", type=float, default=0.5,
                    help="weight of the classification term in the model-selection "
                         "score; the rest goes to mean R^2")
@@ -737,6 +548,8 @@ def build_parser():
     p.add_argument("--select_legacy", action="store_true",
                    help="reproduce the v5 selection rule: D+1 only, F1-based")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--task", default="both", choices=["both", "cls", "reg"],
+                   help="both = multi-task; cls / reg = single-task control (same network, one trained head)")
     p.add_argument("--station_emb", type=int, default=0,
                    help="width of a learned per-station embedding, appended to the "
                         "input channels. 0 = off. The 17 sites differ strongly in "
@@ -754,16 +567,6 @@ def build_parser():
                         "where an op has no deterministic CUDA implementation "
                         "and warn_only is not enough; results then stop being "
                         "reproducible run-to-run.")
-    p.add_argument("--task", default="both", choices=["both", "cls", "reg"],
-                   help="revision R2-M2: 'cls' drops the regression loss (lambda = 0), 'reg' drops "
-                        "the classification loss; backbone, heads, budget and selection are unchanged")
-    p.add_argument("--save_state", action="store_true",
-                   help="write model_state.pt (needed for post-hoc interpretation)")
-    p.add_argument("--save_val_preds", action="store_true",
-                   help="write preds_val.npz (needed for threshold-rule studies)")
-    p.add_argument("--perm_importance", type=int, default=0,
-                   help="permutation-importance repeats over the variable nodes on the test "
-                        "split (0 = off; 5 is enough)")
     p.add_argument("--verbose", action="store_true")
     return p
 

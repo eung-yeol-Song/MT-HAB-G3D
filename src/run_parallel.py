@@ -61,11 +61,9 @@ from .run_table3 import (TABLE3, BUNDLE_A, COMPACT_WIDTH,
 from .run_experiments import flatten
 
 # relative cost, only used to order the queue (measured: 567 s vs ~25 s / epoch)
-COST = {"mthab_mse": 100, "mthab_cls_only": 100, "mthab_reg_only": 100,
-        "cnn_lstm": 6, "transformer": 5, "am_mtgnn": 4,
+COST = {"mthab_mse": 100, "cnn_lstm": 6, "transformer": 5, "am_mtgnn": 4,
         "mtgnn": 4, "mtgnn_nograph": 4, "stgcn": 4, "tcn": 4, "lstm": 4,
-        "gru": 4, "mlp": 3, "histgb": 3, "climatology": 1, "persistence": 1}
-NO_TRAIN = {"persistence", "climatology", "histgb"}
+        "gru": 4, "mlp": 3, "histgb": 3, "climatology": 1}
 
 _print_lock = threading.Lock()
 
@@ -84,14 +82,13 @@ def build_jobs(a):
         force = {t[2] for t in TABLE3}
 
     todo = [t for t in TABLE3 if not only or t[2] in only]
-    if a.single_bundle or a.bundle:
-        one = a.bundle or BUNDLE_A
-        todo = [(o, g, n, "results", one, k, ov) for o, g, n, _r, _b, k, ov in todo]
+    if a.single_bundle:
+        todo = [(o, g, n, "results", BUNDLE_A, k, ov) for o, g, n, _r, _b, k, ov in todo]
     if a.seeds > 0:
-        todo = [(o, g, n, r, b, (1 if n in ("climatology", "persistence") else a.seeds), ov)
+        todo = [(o, g, n, r, b, (1 if n == "climatology" else a.seeds), ov)
                 for o, g, n, r, b, _k, ov in todo]
 
-    SKIP_IMB = ("persistence", "climatology", "histgb")
+    SKIP_IMB = ("climatology", "histgb")
     if a.imbalance:
         todo = [(o, g, n, r, b, k,
                  ({**ov, "cls_loss": "focal", "pos_sampler": True}
@@ -117,26 +114,6 @@ def build_jobs(a):
             jobs.append(dict(tag=tag, name=name, group=group, seed=sd,
                              rfile=rfile, bundle=bundle, over=over,
                              done=False, cost=COST.get(name, 5)))
-    if a.epochs_from:
-        import numpy as np
-        ep_tab = {}
-        for j in jobs:
-            if j["name"] in NO_TRAIN:
-                continue
-            key = (j["group"], j["name"])
-            if key not in ep_tab:
-                best = []
-                for sd in range(a.epochs_from_seeds):
-                    hp = os.path.join(a.epochs_from, f"{j['group']}_{j['name']}_s{sd}", "history.json")
-                    vs = json.load(open(hp))["val_score"]
-                    b_, e_ = -1e9, 0
-                    for i, v in enumerate(vs):          # same rule as the training loop
-                        if v > b_ + 1e-5:
-                            b_, e_ = v, i + 1
-                    best.append(e_)
-                ep_tab[key] = (int(np.median(best) + 0.5), best)
-            j["stop_epoch"] = ep_tab[key][0]
-        a._ep_tab = ep_tab
     jobs.sort(key=lambda j: -j["cost"])              # longest job first
     return jobs
 
@@ -158,28 +135,12 @@ def job_cmd(j, a, device, threads):
         cmd.append("--nondeterministic")
     if threads:
         cmd += ["--threads", str(threads)]
-    if j["name"] not in NO_TRAIN:                       # revision: artefacts for interpretation
-        cmd += ["--save_state", "--save_val_preds"]
-        if j["name"].startswith("mthab"):
-            cmd += ["--perm_importance", "5"]
-    # refit protocol: fixed epoch budget per model (median best epoch of the reference
-    # seeds), optionally train + validation, thresholds from the matching train-only run
-    if j.get("stop_epoch") and j["name"] not in NO_TRAIN:
-        cmd += ["--stop_epoch", str(j["stop_epoch"])]
-    if a.refit:
-        cmd.append("--refit")
-    if a.thr_from:
-        cmd += ["--thr_from", os.path.join(a.thr_from, j["tag"], "metrics.json")]
     for k, v in j["over"].items():
         if isinstance(v, bool):
             if v:
                 cmd.append(f"--{k}")
         else:
             cmd += [f"--{k}", str(v)]
-    # validation-selected configuration of the row's model (single-task controls: that of the
-    # proposed model); same flags and formatting as src/run_hpsearch.py
-    for k, v in getattr(a, "_sel", {}).get(j["over"]["model"], {}).items():
-        cmd += [f"--{k}", f"{v:g}"]
     return cmd
 
 
@@ -196,8 +157,6 @@ def worker(slots, jobs_q, a, state):
         env = dict(os.environ)
         if device == "cpu" and threads:
             env.update(OMP_NUM_THREADS=str(threads), MKL_NUM_THREADS=str(threads))
-        if a.selection and j["name"] == "histgb":        # as in src/run_hpsearch.py
-            env.update(OMP_NUM_THREADS="8")
         try:
             r = subprocess.run(job_cmd(j, a, device, threads if device == "cpu" else 0),
                                capture_output=True, text=True, env=env, cwd=os.getcwd())
@@ -276,9 +235,6 @@ def main():
     ap.add_argument("--channels", default=COMPACT_WIDTH)
     ap.add_argument("--batch_size", type=int, default=256)
     ap.add_argument("--single_bundle", action="store_true")
-    ap.add_argument("--bundle", default="",
-                    help="use this bundle for every row (stage 2 of the revision: "
-                         "re-run all baselines on the validation-selected input)")
     ap.add_argument("--imbalance", action="store_true")
     ap.add_argument("--cls_loss_all", default="", choices=["", "focal", "wbce"])
     ap.add_argument("--proposed_width", default="")
@@ -299,21 +255,10 @@ def main():
     ap.add_argument("--gpu_ids", default="0", help="e.g. 0 or 0,1")
     ap.add_argument("--auto", action="store_true", help="autodetect worker counts")
     ap.add_argument("--plan", action="store_true", help="print the schedule and exit")
-    ap.add_argument("--epochs_from", default="",
-                    help="reference run directory: every trained model gets --stop_epoch = median "
-                         "best validation epoch of its reference seeds (fixed budget, no selection)")
-    ap.add_argument("--epochs_from_seeds", type=int, default=10)
-    ap.add_argument("--refit", action="store_true", help="fit on train + validation (see src.train)")
-    ap.add_argument("--thr_from", default="",
-                    help="run directory whose per-run decision thresholds are reused (same tags)")
-    ap.add_argument("--selection", default="",
-                    help="selection.json of the hyperparameter search: every trained row is run at the "
-                         "validation-selected configuration of its model")
     ap.add_argument("--fresh_csv", action="store_true",
                     help="rebuild the CSVs from metrics.json only, ignoring old rows")
     a = ap.parse_args()
     seed_guard(a.seeds, "run_parallel")
-    a._sel = ({m: v["config"] for m, v in json.load(open(a.selection)).items()} if a.selection else {})
 
     gpu_w, cpu_w, cores = autodetect()
     if not a.auto:
@@ -341,10 +286,6 @@ def main():
     print(f"   determinism      : {'on' if not a.nondeterministic else 'OFF'}")
     print("=" * 70)
 
-    if getattr(a, "_ep_tab", None):
-        print(" fixed epoch budget per model (median best epoch of the reference seeds):")
-        for (g, n), (e, best) in a._ep_tab.items():
-            print(f"   {g}_{n:16s} stop_epoch={e:3d}   reference best epochs {best}")
     if a.plan:
         print(f"\n{'#':>4}  {'tag':24s} {'cost':>5}")
         for i, j in enumerate(pending, 1):
@@ -397,7 +338,6 @@ def main():
                               cpu_workers=cpu_w, epochs=a.epochs,
                               patience=a.patience, station_emb=a.station_emb,
                               deterministic=not a.nondeterministic,
-                              selection=a.selection,
                               failed=state["failed"]))
     if state["failed"]:
         sys.exit(1)

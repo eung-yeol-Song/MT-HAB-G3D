@@ -124,18 +124,72 @@ class STGCNLite(nn.Module):
 
 
 # --------------------------------------------------------------------------- #
-# Non-learned / classical references live in reference.py (torch-free); re-exported here
-# so that `from .models.baselines import persistence, climatology, histgb` keeps working.
+# Non-learned / classical references
 # --------------------------------------------------------------------------- #
-from .reference import persistence, climatology, histgb, persistence_valid_anchor  # noqa: E402,F401
+def persistence(bundle, idx, horizons):
+    """D+h prediction = value observed on day D (last input frame)."""
+    from ..data.dataset import CHL_IDX, RT_IDX
+    X = bundle.X[idx]
+    chl_last = X[:, -1, CHL_IDX, 0]                      # standardised
+    rt_last = X[:, -1, RT_IDX, 0]
+    H = len(horizons)
+    return {"reg": np.repeat(chl_last[:, None], H, 1),
+            "prob": np.repeat(rt_last[:, None], H, 1)}
+
+
+def climatology(bundle, idx_train, idx_eval, horizons):
+    """Day-of-year climatology computed on the training split."""
+    doy_tr = bundle.date[idx_train].astype("datetime64[D]").astype(object)
+    doy_tr = np.array([d.timetuple().tm_yday for d in doy_tr])
+    doy_ev = bundle.date[idx_eval].astype("datetime64[D]").astype(object)
+    doy_ev = np.array([d.timetuple().tm_yday for d in doy_ev])
+
+    reg = np.zeros((len(idx_eval), len(horizons)), np.float32)
+    prob = np.zeros_like(reg)
+    for hi, _h in enumerate(horizons):
+        yr = bundle.y_reg[idx_train][:, hi]
+        yc = bundle.y_cls[idx_train][:, hi]
+        tab_r = np.zeros(367, np.float32) + yr.mean()
+        tab_c = np.zeros(367, np.float32) + yc.mean()
+        for d in range(1, 367):
+            w = np.abs(((doy_tr - d + 182) % 365) - 182) <= 7    # +-7 day window
+            if w.sum() > 5:
+                tab_r[d] = yr[w].mean()
+                tab_c[d] = yc[w].mean()
+        reg[:, hi] = tab_r[doy_ev]
+        prob[:, hi] = tab_c[doy_ev]
+    return {"reg": reg, "prob": prob}
+
+
+def histgb(bundle, idx_train, idx_eval, horizons, seed=0):
+    """Histogram gradient boosting on flattened windows (one model per task)."""
+    from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+    Xtr = bundle.X[idx_train].reshape(len(idx_train), -1)
+    Xev = bundle.X[idx_eval].reshape(len(idx_eval), -1)
+    reg = np.zeros((len(idx_eval), len(horizons)), np.float32)
+    prob = np.zeros_like(reg)
+    for hi, _h in enumerate(horizons):
+        mr = bundle.m_reg[idx_train][:, hi]
+        r = HistGradientBoostingRegressor(random_state=seed, max_iter=300, learning_rate=0.05)
+        r.fit(Xtr[mr], bundle.y_reg[idx_train][mr, hi])
+        reg[:, hi] = r.predict(Xev)
+
+        mc = bundle.m_cls[idx_train][:, hi]
+        ytr = bundle.y_cls[idx_train][mc, hi]
+        if ytr.sum() >= 5:
+            c = HistGradientBoostingClassifier(random_state=seed, max_iter=300,
+                                               learning_rate=0.05,
+                                               class_weight="balanced")
+            c.fit(Xtr[mc], ytr)
+            prob[:, hi] = c.predict_proba(Xev)[:, 1]
+        else:
+            prob[:, hi] = ytr.mean() if len(ytr) else 0.0
+    return {"reg": reg, "prob": prob}
 
 
 def build_model(name: str, A_prior: np.ndarray, in_channels=1, num_nodes=9,
-                H=7, Q=1, T=5, dropout=0.1, model_cfg_kwargs=None, width=1.0):
-    """Factory shared by train.py.
-
-    `width` scales every hidden width of the chosen model (hyperparameter search);
-    1.0 reproduces the reference configuration exactly."""
+                H=7, Q=1, T=5, dropout=0.1, model_cfg_kwargs=None):
+    """Factory shared by train.py."""
     from .mthab_g3d import MTHABG3D, ModelConfig
     from ..data.dataset import normalize_adj
 
@@ -143,31 +197,23 @@ def build_model(name: str, A_prior: np.ndarray, in_channels=1, num_nodes=9,
               n_quantiles=Q, dropout=dropout)
     kw.update(model_cfg_kwargs or {})
 
-    def w(c):
-        return max(4, int(round(c * width)))
-
     if name in {"lstm", "gru", "tcn", "transformer", "mlp"}:
-        return SeqBaseline(name, num_nodes, in_channels, hidden=w(128), layers=2,
+        return SeqBaseline(name, num_nodes, in_channels, hidden=128, layers=2,
                            H=H, Q=Q, dropout=dropout, T=T)
     if name == "cnn_lstm":
         from .cnn_lstm import CNNLSTM
         return CNNLSTM(num_nodes=num_nodes, in_channels=in_channels,
-                       conv_channels=(w(32), w(64)), hidden=w(128), layers=2, kernel=3,
+                       conv_channels=(32, 64), hidden=128, layers=2, kernel=3,
                        H=H, Q=Q, dropout=dropout, T=T)
     if name == "stgcn":
         return STGCNLite(normalize_adj(A_prior), num_nodes, in_channels,
-                         hidden=w(64), H=H, Q=Q, dropout=dropout)
+                         hidden=64, H=H, Q=Q, dropout=dropout)
     if name in {"mtgnn", "am_mtgnn", "mtgnn_nograph"}:
         from .mtgnn import MTGNNMulti
         return MTGNNMulti(num_nodes=num_nodes, in_dim=in_channels, seq_len=T, H=H, Q=Q,
-                          conv_channels=w(32), residual_channels=w(32),
-                          skip_channels=w(64), end_channels=w(128),
                           dropout=dropout, use_attention=(name == "am_mtgnn"),
                           use_graph=(name != "mtgnn_nograph"),
                           subgraph_size=min(4, num_nodes))
     if name.startswith("mthab"):
-        if width != 1.0:
-            kw["channels"] = tuple(w(c) for c in kw["channels"])
-            kw["head_hidden"] = w(ModelConfig.head_hidden)
         return MTHABG3D(ModelConfig(**kw), A_prior)
     raise ValueError(f"unknown model {name}")

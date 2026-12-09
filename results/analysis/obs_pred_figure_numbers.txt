@@ -1,0 +1,12 @@
+median validation-selected thresholds per lead: 0.135 0.155 0.220 0.220 0.175 0.105 0.140
+Gwangyang-Jeokryang: reported red-tide days 2020 = 26; observed Chl-a max 12.5; max seed-median P D+1 0.631, D+7 0.428
+   D+1: n_reg 256 RMSE 1.51 R2 0.56 | labelled 259 pos 14 alerts(seed-median prob >= median thr 0.135) 13 TP 7 | median P on positive days 0.327, on negative days 0.003
+   D+7: n_reg 248 RMSE 2.22 R2 -0.02 | labelled 259 pos 9 alerts(seed-median prob >= median thr 0.140) 12 TP 1 | median P on positive days 0.005, on negative days 0.004
+Masan-Samgwi: reported red-tide days 2020 = 6; observed Chl-a max 32.2; max seed-median P D+1 0.103, D+7 0.094
+   D+1: n_reg 338 RMSE 2.44 R2 0.75 | labelled 338 pos 6 alerts(seed-median prob >= median thr 0.135) 0 TP 0 | median P on positive days 0.001, on negative days 0.001
+   D+7: n_reg 338 RMSE 4.99 R2 -0.10 | labelled 338 pos 6 alerts(seed-median prob >= median thr 0.140) 0 TP 0 | median P on positive days 0.002, on negative days 0.001
+pooled D+1: seed-median prediction RMSE 2.59 R2 0.65; mean bias all +0.01, upper decile (obs >= 8.1) -1.61; predictions above 30 ug/L 7
+event-adjacent D+1: n 151 pos 44 AP(seed-median prob) 0.367 median P pos 0.004 neg 0.007; top 5: precision 0.80 recall 0.09; top 8: precision 0.88 recall 0.16; top 10: precision 0.70 recall 0.16; top 15: precision 0.47 recall 0.16; top 20: precision 0.40 recall 0.18; top 30: precision 0.30 recall 0.20; top 40: precision 0.28 recall 0.25
+pooled D+7: seed-median prediction RMSE 3.65 R2 0.33; mean bias all -0.32, upper decile (obs >= 8.3) -6.45; predictions above 30 ug/L 4
+event-adjacent D+7: n 151 pos 14 AP(seed-median prob) 0.123 median P pos 0.014 neg 0.006; top 5: precision 0.00 recall 0.00; top 8: precision 0.12 recall 0.07; top 10: precision 0.10 recall 0.07; top 15: precision 0.07 recall 0.07; top 20: precision 0.05 recall 0.07; top 30: precision 0.10 recall 0.21; top 40: precision 0.10 recall 0.29
+climatology D+1 event-adjacent AP 0.303

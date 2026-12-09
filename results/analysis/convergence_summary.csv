@@ -1,0 +1,18 @@
+model,runs,best_median,best_min,best_max,run_median,run_min,run_max,early_stopped,reached_60,best_after_45
+MLP,10,2.0,2,4,17.0,17,19,10,0,0
+LSTM,10,7.0,6,10,22.0,21,25,10,0,0
+GRU,10,7.0,6,10,22.0,21,25,10,0,0
+CNN-LSTM,10,5.0,4,8,20.0,19,23,10,0,0
+Dilated TCN,10,3.0,1,5,18.0,16,20,10,0,0
+Transformer,10,3.0,2,8,18.0,17,23,10,0,0
+ST-GCN (no G3D),10,7.5,1,33,22.5,16,48,10,0,0
+MTGNN,10,34.0,5,55,49.0,20,60,6,4,4
+AM-MTGNN,10,30.0,14,55,45.0,29,60,9,1,1
+MTGNN (no graph),10,27.0,16,46,42.0,31,60,9,1,1
+MT-HAB-G3D (proposed),10,7.5,5,11,22.5,20,26,10,0,0
+MT-HAB-G3D (cls only),10,6.5,5,11,21.5,20,26,10,0,0
+MT-HAB-G3D (reg only),10,10.0,5,16,25.0,20,31,10,0,0
+MT-HAB-G3D + spatial ext.,10,6.0,3,10,21.0,18,25,10,0,0
+without station embedding,10,3.0,2,6,18.0,17,21,10,0,0
+without log target,10,6.0,4,10,21.0,19,25,10,0,0
+window T=5,10,4.5,2,8,19.5,17,23,10,0,0

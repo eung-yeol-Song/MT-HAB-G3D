@@ -1,0 +1,108 @@
+=== daily values, 2015-2020 ===
+             count    mean     std    min      max  missing_%
+ec         28885.0  32.917   9.860  0.000   58.237     10.156
+temp       28924.0  16.970   7.279 -0.287   33.620     10.034
+ph         24394.0   7.753   1.241  0.000   10.415     24.124
+do         24438.0   7.552   3.049  0.000   23.187     23.988
+turbidity  24147.0  16.422  26.855  0.000  795.160     24.893
+salinity   28874.0  25.112   7.392  0.000   36.282     10.190
+chl        18472.0   6.071  15.441 -0.422  265.724     42.544
+cod        27177.0   3.664   2.048  0.000   22.885     15.468
+station-days 32150, stations 17; labelled 32150, positive 380 (1.18% of labelled) at 12 stations
+10 km: positive station-days 0
+values outside plausible ranges: pH outside 5-10 684, DO <= 0 447, EC == 0 315, salinity == 0 315, Chl-a < 0 11
+
+=== completeness and forward fill ===
+station-days with all seven required variables: 20346 of 32150 (36.7% lack at least one)
+complete station-days after forward fill (<= 3 days): 22919
+forward-filled share of cells per variable (%): ec 4.8, temp 4.7, ph 3.9, do 4.0, turbidity 4.2, salinity 4.8, chl 3.0, cod 6.7
+   required variables: 3.9-6.7; all eight: 3.0-6.7
+
+=== forecasting samples ===
+windows 19566: train 11562, val 4292, test 3712
+windows with observed values only 12935 (66.1%), with a forward-filled day 6631 (33.9%)
+forward-filled share of the cells of the input windows per variable (%): ec 3.1, temp 3.1, ph 2.8, do 3.0, turbidity 3.2, salinity 3.1, chl 2.2, cod 4.8
+  train: stations 16; labelled at D+1 11547, positive 66 (0.57%); valid Chl-a target at D+1 8129
+  val: stations 14; labelled at D+1 4280, positive 43 (1.00%); valid Chl-a target at D+1 3375
+  test: stations 15; labelled at D+1 3707, positive 44 (1.19%); valid Chl-a target at D+1 2949
+                     test  train  val
+Busan-Suyeong          75    710  301
+Geum estuary          273    676  322
+Gwangyang-Chonam        0     15    0
+Gwangyang-Jeokryang   259    636  335
+Gwangyang-Mangdeok    204    923  297
+Incheon-Songdo        197    466  309
+Masan-Bongam          269   1115  310
+Masan-Samgwi          338    750  286
+Masan-Yangdeok        249   1198  304
+Nakdong-Eulsuk        269    754  310
+Nakdong-Myeongji      263    844  325
+Saemangeum            225    155    0
+Sihwa-Banwol          232    576  289
+Sihwa-tidal           328    973  298
+Yeongsan-Mokpo        257   1007  292
+Yeongsan-Yeongam      274    764  314
+stations without a sample: Ulsan-Onsan
+
+=== input clipping at +-6 station s.d. ===
+               n  clipped    pct
+var                             
+ec         28885       17  0.059
+temp       28924        0  0.000
+ph         24394      220  0.902
+do         24438        0  0.000
+turbidity  24147      170  0.704
+salinity   28874      138  0.478
+chl        18472       40  0.217
+cod        27177       33  0.121
+all variables: 618 of 205311 = 0.30%
+Chl-a values above +6 s.d.: 40, range 11.1-265.7 ug/L, on reported red-tide days 0
+windows with a clipped value: 1769 of 19566 (9.0%); with a clipped Chl-a input: 182 (test 10)
+check against the stored inputs: largest |z| 6.000; cells at the bound 4882, counted on the grid 4882
+
+=== event-adjacent subset (test) ===
+  D+1: event-adjacent station-days 151, positives 44 (29.1%); full year labelled 3707, positives 44 (1.19%); valid Chl-a targets 2949
+  D+2: event-adjacent station-days 151, positives 45 (29.8%); full year labelled 3705, positives 45 (1.21%); valid Chl-a targets 2937
+  D+3: event-adjacent station-days 151, positives 45 (29.8%); full year labelled 3704, positives 45 (1.21%); valid Chl-a targets 2927
+  D+4: event-adjacent station-days 151, positives 25 (16.6%); full year labelled 3703, positives 46 (1.24%); valid Chl-a targets 2920
+  D+5: event-adjacent station-days 151, positives 22 (14.6%); full year labelled 3702, positives 45 (1.22%); valid Chl-a targets 2913
+  D+6: event-adjacent station-days 151, positives 19 (12.6%); full year labelled 3701, positives 42 (1.13%); valid Chl-a targets 2906
+  D+7: event-adjacent station-days 151, positives 14 (9.3%); full year labelled 3700, positives 41 (1.11%); valid Chl-a targets 2901
+stored subset at D+1: 151 station-days; stations with a positive in the 2020 test set: Gwangyang-Jeokryang, Gwangyang-Mangdeok, Masan-Bongam, Masan-Samgwi, Masan-Yangdeok, Nakdong-Eulsuk, Nakdong-Myeongji
+
+=== variable graph ===
+training samples 11562 from 16 stations
+stored W equals the recomputed pooled |r|: True; stored A equals the recomputed 2-NN graph: True
+             EC  Temp    pH    DO  Turbidity  Salinity  Chl-a   COD  Red tide
+EC         1.00  0.54  0.27 -0.22       0.03      0.68  -0.06  0.01      0.09
+Temp       0.54  1.00  0.03 -0.62       0.13     -0.12  -0.15  0.20      0.10
+pH         0.27  0.03  1.00  0.40       0.08      0.40   0.10  0.14     -0.04
+DO        -0.22 -0.62  0.40  1.00      -0.00      0.30   0.28  0.02     -0.04
+Turbidity  0.03  0.13  0.08 -0.00       1.00     -0.01   0.06  0.12     -0.03
+Salinity   0.68 -0.12  0.40  0.30      -0.01      1.00   0.09 -0.11      0.01
+Chl-a     -0.06 -0.15  0.10  0.28       0.06      0.09   1.00  0.08      0.02
+COD        0.01  0.20  0.14  0.02       0.12     -0.11   0.08  1.00      0.04
+Red tide   0.09  0.10 -0.04 -0.04      -0.03      0.01   0.02  0.04      1.00
+edges 13: [('DO', 'Chl-a'), ('EC', 'Red tide'), ('EC', 'Salinity'), ('EC', 'Temp'), ('Temp', 'COD'), ('Temp', 'Chl-a'), ('Temp', 'DO'), ('Temp', 'Red tide'), ('Temp', 'Turbidity'), ('Turbidity', 'COD'), ('pH', 'COD'), ('pH', 'DO'), ('pH', 'Salinity')]
+degree {'EC': np.int64(3), 'Temp': np.int64(6), 'pH': np.int64(3), 'DO': np.int64(3), 'Turbidity': np.int64(2), 'Salinity': np.int64(2), 'Chl-a': np.int64(2), 'COD': np.int64(3), 'Red tide': np.int64(2)}
+            station    n  edges  shared_with_pooled
+ Gwangyang-Mangdeok  923     13                   8
+Gwangyang-Jeokryang  636     13                   8
+   Gwangyang-Chonam   15     13                   7
+       Geum estuary  676     13                  12
+   Nakdong-Myeongji  844     15                  11
+     Nakdong-Eulsuk  754     13                   9
+       Masan-Bongam 1115     13                  10
+       Masan-Samgwi  750     14                   5
+     Masan-Yangdeok 1198     13                  10
+      Busan-Suyeong  710     12                   6
+         Saemangeum  155     14                   6
+       Sihwa-Banwol  576     13                  11
+        Sihwa-tidal  973     13                  10
+     Yeongsan-Mokpo 1007     14                   8
+   Yeongsan-Yeongam  764     13                  10
+     Incheon-Songdo  466     14                   8
+sample-weighted mean of station matrices: largest |difference| to pooled 0.030; edges 12, shared with pooled 12; only pooled [('pH', 'COD')]; only station mean []
+single-station graphs share 5-12 of 13 edges (stations with >= 100 samples: 5-12)
+
+training years: correlation of daily Chl-a and the red-tide label 0.010 (n 10665)

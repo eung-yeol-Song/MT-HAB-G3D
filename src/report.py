@@ -48,8 +48,6 @@ PRETTY = {
     "mtgnn_nograph": "MTGNN (no graph)",
     "mthab_ref": "MT-HAB-G3D (group-G protocol)",
     "mthab_mse": "MT-HAB-G3D (proposed)",
-    "mthab_cls_only": "MT-HAB-G3D (classification only)",
-    "mthab_reg_only": "MT-HAB-G3D (regression only)",
     "mthab_huber": "MT-HAB-G3D (Huber, withdrawn)",
     "mthab_huber_focal": "MT-HAB-G3D (Huber + Focal + resampling)",
     "mthab_huber_wbce": "MT-HAB-G3D (Huber + weighted BCE)",
@@ -116,10 +114,9 @@ def table_main(res, out):
             ("Acc. (\\%)", "full_year|D+1|accuracy", "{:.3f}")]
     # exactly the 13 rows of Table 3; ablation / variant runs have their own
     # tables (table5_ablation), so they are deliberately not mixed in here
-    order = ["persistence", "climatology", "histgb", "mlp", "lstm", "gru", "cnn_lstm", "tcn",
+    order = ["climatology", "histgb", "mlp", "lstm", "gru", "cnn_lstm", "tcn",
              "transformer", "stgcn", "mtgnn", "am_mtgnn", "mtgnn_nograph",
              "mthab_mse"]
-    order = [k for k in order if k in set(res["name"])] if "name" in res.columns else order
     t = agg(res, order, cols)
     open(os.path.join(out, "table3_extended.tex"), "w").write(to_latex(
         t, "Next-day (D+1) multi-task HAB forecasting performance. Chl-\\emph{a} "

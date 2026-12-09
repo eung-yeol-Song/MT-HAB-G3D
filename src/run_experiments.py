@@ -29,11 +29,7 @@ import os
 
 import pandas as pd
 
-# torch is imported lazily so that --plan / --dry_run and run_parallel's scheduling work on
-# machines without PyTorch (revision pipeline).
-def _train_api():
-    from .train import build_parser, run
-    return build_parser, run
+from .train import build_parser, run
 
 
 def cfg(**kw):
@@ -153,7 +149,6 @@ def main():
             if os.path.exists(mj):
                 m = json.load(open(mj))
             else:
-                build_parser, run = _train_api()
                 p = build_parser().parse_args([])
                 p.bundle, p.outdir, p.tag, p.seed = a.bundle, a.outdir, tag, sd
                 p.epochs, p.patience = a.epochs, a.patience

@@ -49,23 +49,15 @@ import os
 
 import pandas as pd
 
-# torch is imported lazily so that --plan / --dry_run and run_parallel's scheduling work on
-# machines without PyTorch (revision pipeline).
-def _train_api():
-    from .train import build_parser, run
-    return build_parser, run
+from .train import build_parser, run
 from .run_experiments import flatten
 
 # --------------------------------------------------------------------------- #
-# Revision pipeline (v13): ONE bundle for every row - 9 variable nodes of the centre station,
-# physical QC, <=3-day forward-fill + missingness channel, log1p target, T = 10, 2-NN graph.
-BUNDLE_A = "outputs/bundle_main.npz"
-BUNDLE_G = BUNDLE_A
+BUNDLE_A = "outputs/bundle_ffill.npz"
+BUNDLE_G = "outputs/bundle_v2_paper.npz"
 
 SEQ = dict(reg_loss="mse", cls_loss="bce")                       # group-A sequence models
-# Revision: the MTGNN family is trained under the SAME objective as every other neural model
-# (the manuscript states so; the v12 runs used focal + Huber + oversampling for these rows).
-GRAPHREF = dict(**SEQ)
+GRAPHREF = dict(reg_loss="huber", cls_loss="focal", pos_sampler=True)   # group-G protocol
 
 # Capacity note
 # -----------------
@@ -122,13 +114,10 @@ def write_manifest(outdir: str, seeds: int, mode: str, bundle: str, extra=None):
 
 
 # (order, group, name, results_file, bundle, n_seeds, overrides)
-DETERMINISTIC = ("persistence", "climatology")      # no training, one seed is enough
-
 TABLE3 = [
-    (0,  "A", "persistence",   "results",     BUNDLE_A, 1, dict(model="persistence")),
     (1,  "A", "climatology",   "results",     BUNDLE_A, 1, dict(model="climatology")),
     (2,  "A", "histgb",        "results",     BUNDLE_A, 10, dict(model="histgb")),
-    (3,  "A", "mlp",           "results",     BUNDLE_A, 10, dict(model="mlp", **SEQ)),   # revision: v12 trained MLP with the default Huber loss
+    (3,  "A", "mlp",           "results",     BUNDLE_A, 10, dict(model="mlp")),
     (4,  "A", "lstm",          "results",     BUNDLE_A, 10, dict(model="lstm", **SEQ)),
     (5,  "A", "gru",           "results",     BUNDLE_A, 10, dict(model="gru", **SEQ)),
     (6,  "A", "cnn_lstm",      "results",     BUNDLE_A, 10, dict(model="cnn_lstm", **SEQ)),
@@ -139,9 +128,6 @@ TABLE3 = [
     (11, "G", "am_mtgnn",      "results_ext", BUNDLE_G, 10, dict(model="am_mtgnn", **GRAPHREF)),
     (12, "G", "mtgnn_nograph", "results_ext", BUNDLE_G, 10, dict(model="mtgnn_nograph", **GRAPHREF)),
     (13, "A", "mthab_mse",     "results",     BUNDLE_A, 10, dict(model="mthab", reg_loss="mse", **DEEP)),
-    # revision, R2-M2: otherwise-identical single-task controls
-    (14, "A", "mthab_cls_only", "results",    BUNDLE_A, 10, dict(model="mthab", reg_loss="mse", task="cls", **DEEP)),
-    (15, "A", "mthab_reg_only", "results",    BUNDLE_A, 10, dict(model="mthab", reg_loss="mse", task="reg", **DEEP)),
 ]
 
 
@@ -217,11 +203,11 @@ def main():
     if a.seeds > 0:
         # climatology has no random component - repeating it N times would just
         # write N identical rows, so it stays at one seed whatever is requested
-        todo = [(o, g, n, r, b, (1 if n in DETERMINISTIC else a.seeds), ov)
+        todo = [(o, g, n, r, b, (1 if n == "climatology" else a.seeds), ov)
                 for o, g, n, r, b, _k, ov in todo]
-    # persistence / climatology have no training step and histgb already uses
-    # class_weight="balanced", so none is touched by either option
-    SKIP_IMB = ("persistence", "climatology", "histgb")
+    # climatology has no training step and histgb already uses
+    # class_weight="balanced", so neither is touched by either option
+    SKIP_IMB = ("climatology", "histgb")
     if a.imbalance:
         todo = [(o, g, n, r, b, k,
                  ({**ov, "cls_loss": "focal", "pos_sampler": True}
@@ -270,7 +256,6 @@ def main():
                           f"-- bundle missing: {bundle}")
                     continue
                 print(f"  [{order:2d}] train  {name:14s} seed={sd}  -> {tag}")
-                build_parser, run = _train_api()
                 p = build_parser().parse_args([])
                 p.bundle, p.outdir, p.tag, p.seed = bundle, a.outdir, tag, sd
                 p.epochs, p.patience = a.epochs, a.patience

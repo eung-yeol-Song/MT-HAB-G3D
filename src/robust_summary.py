@@ -40,11 +40,7 @@ LABEL = {
     "tcn": "Dilated TCN", "transformer": "Transformer", "stgcn": "ST-GCN (no G3D)",
     "mtgnn": "MTGNN", "am_mtgnn": "AM-MTGNN", "mtgnn_nograph": "MTGNN (no graph)",
     "mthab_mse": "MT-HAB-G3D (proposed)",
-    "persistence": "Persistence", "mthab_cls_only": "MT-HAB-G3D (classification only)",
-    "mthab_reg_only": "MT-HAB-G3D (regression only)",
 }
-# single-task controls: the untrained head must not be scored (revision)
-DEAD_HEAD = {"mthab_cls_only": "reg", "mthab_reg_only": "cls"}
 # 사전 선언된 판정 기준 (결과를 보고 정하지 않았음을 명시하기 위해 상수로 둡니다)
 DIVERGE_R2 = -1.0     # 어느 선행시간이든 R2 < -1.0 이면 그 시드는 '발산'
 COLLAPSE_F1 = 0.02    # event-adjacent F1 이 이 값 미만이면 그 시드는 '분류 붕괴'
@@ -83,14 +79,6 @@ def summarise(d):
         f1 = g[_hcols(g, "F1", "event_adjacent")].mean(axis=1)
         f1h = g[_hcols(g, "F1", "event_adjacent")]
         aup = g[_hcols(g, "AUPRC", "event_adjacent")].mean(axis=1)
-
-        # single-task controls: the head that received no loss is untrained, so its
-        # metrics are not a model result (reg-only "F1 0.45" = predicting all-positive)
-        dead = DEAD_HEAD.get(name)
-        if dead == "reg":
-            rmse = rmse * np.nan; r2h = r2h * np.nan
-        elif dead == "cls":
-            f1 = f1 * np.nan; f1h = f1h * np.nan; aup = aup * np.nan
 
         n = len(g)
         diverged = int((r2h.min(axis=1) < DIVERGE_R2).sum()) if len(r2h.columns) else 0

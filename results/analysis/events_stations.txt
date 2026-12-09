@@ -1,0 +1,114 @@
+M. EVENTS in 2020
+positive station-days 90; station-level events 56; mean duration 1.7 d; max 17 d
+events per station: {'Gwangyang-Mangdeok': 10, 'Gwangyang-Jeokryang': 8, 'Gwangyang-Chonam': 8, 'Nakdong-Myeongji': 6, 'Nakdong-Eulsuk': 6, 'Masan-Samgwi': 6, 'Busan-Suyeong': 5, 'Ulsan-Onsan': 3, 'Masan-Bongam': 2, 'Masan-Yangdeok': 2}
+longest:             station      start        end  days
+      Busan-Suyeong 2020-07-07 2020-07-10     4
+Gwangyang-Jeokryang 2020-07-27 2020-07-31     5
+Gwangyang-Jeokryang 2020-10-06 2020-10-22    17
+
+onsets evaluable per lead: [30, 32, 32, 31, 30, 29, 29]  events evaluable: [31, 32, 32, 31, 31, 30, 30]
+
+-- onset_POD (median over seeds) --
+horizon                   D+1   D+2   D+3   D+4   D+5   D+6   D+7
+model                                                            
+Persistence              0.17  0.25  0.31  0.23  0.27  0.21  0.21
+Day-of-year climatology  0.27  0.25  0.25  0.39  0.40  0.45  0.45
+Gradient-boosted trees   0.17  0.20  0.16  0.08  0.10  0.17  0.24
+MLP                      0.07  0.09  0.09  0.10  0.10  0.03  0.03
+LSTM                     0.08  0.09  0.05  0.06  0.03  0.03  0.03
+MTGNN (no graph)         0.17  0.22  0.22  0.19  0.20  0.19  0.17
+MT-HAB-G3D (proposed)    0.02  0.02  0.02  0.00  0.02  0.03  0.00
+MT-HAB-G3D (cls only)    0.00  0.03  0.03  0.03  0.03  0.03  0.00
+
+-- onset_hits (median over seeds) --
+horizon                  D+1  D+2   D+3   D+4   D+5   D+6   D+7
+model                                                          
+Persistence              5.0  8.0  10.0   7.0   8.0   6.0   6.0
+Day-of-year climatology  8.0  8.0   8.0  12.0  12.0  13.0  13.0
+Gradient-boosted trees   5.0  6.5   5.0   2.5   3.0   5.0   7.0
+MLP                      2.0  3.0   3.0   3.0   3.0   1.0   1.0
+LSTM                     2.5  3.0   1.5   2.0   1.0   1.0   1.0
+MTGNN (no graph)         5.0  7.0   7.0   6.0   6.0   5.5   5.0
+MT-HAB-G3D (proposed)    0.5  0.5   0.5   0.0   0.5   1.0   0.0
+MT-HAB-G3D (cls only)    0.0  1.0   1.0   1.0   1.0   1.0   0.0
+
+-- event_POD (median over seeds) --
+horizon                   D+1   D+2   D+3   D+4   D+5   D+6   D+7
+model                                                            
+Persistence              0.39  0.34  0.38  0.29  0.29  0.23  0.23
+Day-of-year climatology  0.26  0.25  0.25  0.39  0.39  0.43  0.43
+Gradient-boosted trees   0.39  0.23  0.17  0.08  0.10  0.17  0.25
+MLP                      0.10  0.09  0.09  0.10  0.11  0.07  0.07
+LSTM                     0.08  0.09  0.06  0.06  0.05  0.03  0.03
+MTGNN (no graph)         0.19  0.23  0.22  0.19  0.19  0.23  0.20
+MT-HAB-G3D (proposed)    0.10  0.06  0.05  0.03  0.05  0.07  0.05
+MT-HAB-G3D (cls only)    0.03  0.06  0.06  0.06  0.06  0.07  0.03
+
+-- hits (median over seeds) --
+horizon                   D+1   D+2   D+3   D+4   D+5   D+6   D+7
+model                                                            
+Persistence              12.0  11.0  12.0   9.0   9.0   7.0   7.0
+Day-of-year climatology   8.0   8.0   8.0  12.0  12.0  13.0  13.0
+Gradient-boosted trees   12.0   7.5   5.5   2.5   3.0   5.0   7.5
+MLP                       3.0   3.0   3.0   3.0   3.5   2.0   2.0
+LSTM                      2.5   3.0   2.0   2.0   1.5   1.0   1.0
+MTGNN (no graph)          6.0   7.5   7.0   6.0   6.0   7.0   6.0
+MT-HAB-G3D (proposed)     3.0   2.0   1.5   1.0   1.5   2.0   1.5
+MT-HAB-G3D (cls only)     1.0   2.0   2.0   2.0   2.0   2.0   1.0
+
+-- FA_episodes (median over seeds) --
+horizon                   D+1   D+2   D+3   D+4   D+5   D+6   D+7
+model                                                            
+Persistence               0.0   0.0  12.0  12.0  13.0  17.0  18.0
+Day-of-year climatology  20.0  20.0  18.0  34.0  46.0  44.0  33.0
+Gradient-boosted trees    0.0  40.5  53.0  16.0  37.5  35.5  49.5
+MLP                       5.5   5.0   4.5   7.5   7.0   7.5   7.0
+LSTM                      3.0   3.0   3.5   3.0   3.5   5.0   4.5
+MTGNN (no graph)         42.5  40.0  37.5  43.0  45.0  87.0  72.5
+MT-HAB-G3D (proposed)     1.0   1.0   3.0   1.0   5.0   8.5   6.5
+MT-HAB-G3D (cls only)     0.0   1.0   3.0   2.5   3.5   3.0   4.5
+
+D+1 true positives of the event-adjacent subset: share with a report at the forecast origin
+  MT-HAB-G3D (proposed)      79/83 = 0.952   per seed (TP, at-origin): [(8, 7), (9, 9), (12, 11), (7, 7), (10, 9), (7, 7), (8, 7), (7, 7), (7, 7), (8, 8)]
+  MLP                        60/77 = 0.779   per seed (TP, at-origin): [(7, 7), (11, 8), (9, 7), (1, 0), (10, 8), (9, 7), (10, 8), (9, 7), (2, 1), (9, 7)]
+  Gradient-boosted trees     100/101 = 0.990   per seed (TP, at-origin): [(11, 11), (11, 11), (11, 11), (1, 1), (11, 11), (11, 11), (11, 11), (12, 11), (11, 11), (11, 11)]
+  MT-HAB-G3D (cls only)      70/74 = 0.946   per seed (TP, at-origin): [(7, 7), (9, 7), (8, 8), (7, 7), (7, 7), (7, 7), (10, 8), (5, 5), (7, 7), (7, 7)]
+  D+1 positives of the subset: 44; with a report at the forecast origin: 11
+
+L. PER-STATION results of MT-HAB-G3D (mean over D+1..D+7 per run, median over seeds); positives/TP/FP on the event-adjacent subset; FP_full on all labelled days
+            station  labelled  chl_days  RMSE     R2   TA1  ea_days   pos    TP    FP  pos_full  TP_full  FP_full  TP_D1_median  TP_D1_sum
+ Gwangyang-Mangdeok   204.000   200.000 4.141  0.443 0.359     27.0 3.714 0.000 0.000     6.714    0.000    0.000           0.0          0
+Gwangyang-Jeokryang   259.000   250.857 2.031  0.180 0.711     37.0 9.286 4.214 8.500    12.429    4.214   12.714           7.0         73
+       Geum estuary   273.000   267.286 2.308  0.379 0.562      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+   Nakdong-Myeongji   262.000   263.000 2.814  0.370 0.641     29.0 7.000 0.000 0.500     9.000    0.000    0.500           0.0          6
+     Nakdong-Eulsuk   266.143   268.286 1.275  0.116 0.684     18.0 5.143 0.143 0.571     6.857    0.143    0.571           0.0          4
+       Masan-Bongam   269.000     0.000   NaN    NaN   NaN      5.0 0.429 0.000 0.000     1.000    0.000    0.000           0.0          0
+       Masan-Samgwi   338.000   338.000 4.160  0.219 0.442     25.0 4.143 0.000 0.071     6.000    0.000    0.071           0.0          0
+     Masan-Yangdeok   249.000     0.000   NaN    NaN   NaN     10.0 0.857 0.000 0.000     2.000    0.000    0.000           0.0          0
+      Busan-Suyeong    75.000    75.000 9.531  0.374 0.251      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+         Saemangeum   225.000   223.143 2.327  0.553 0.435      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+       Sihwa-Banwol   232.000     0.000   NaN    NaN   NaN      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+        Sihwa-tidal   328.000   322.571 2.064  0.534 0.673      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+     Yeongsan-Mokpo   252.000   255.571 0.940  0.285 0.740      0.0 0.000 0.000 0.000     0.000    0.000    0.857           0.0          0
+   Yeongsan-Yeongam   274.000   270.000 5.097 -0.011 0.346      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+     Incheon-Songdo   197.000   188.143 2.135  0.348 0.680      0.0 0.000 0.000 0.000     0.000    0.000    0.000           0.0          0
+D+1 true positives summed over seeds: 83; share per station: Gwangyang-Jeokryang 0.88, Nakdong-Myeongji 0.07, Nakdong-Eulsuk 0.05
+stations with D+1 event-adjacent positives: {'Gwangyang-Mangdeok': 6, 'Gwangyang-Jeokryang': 14, 'Geum estuary': 0, 'Nakdong-Myeongji': 9, 'Nakdong-Eulsuk': 6, 'Masan-Bongam': 1, 'Masan-Samgwi': 6, 'Masan-Yangdeok': 2, 'Busan-Suyeong': 0, 'Saemangeum': 0, 'Sihwa-Banwol': 0, 'Sihwa-tidal': 0, 'Yeongsan-Mokpo': 0, 'Yeongsan-Yeongam': 0, 'Incheon-Songdo': 0}
+
+N. THRESHOLDS of MT-HAB-G3D (event-adjacent subset; median over seeds)
+  MT-HAB-G3D (proposed)
+    validation-selected threshold: [0.135 0.155 0.22  0.22  0.175 0.105 0.14 ]  range over seeds and leads: 0.04-0.57
+    F1 at validation threshold   : [0.255 0.243 0.182 0.229 0.191 0.137 0.088]
+    F1 at test-selected threshold: [0.303 0.284 0.315 0.271 0.239 0.193 0.235]  (threshold [0.08 0.04 0.01 0.04 0.07 0.03 0.02] )
+  MT-HAB-G3D (cls only)
+    validation-selected threshold: [0.235 0.23  0.22  0.205 0.25  0.22  0.18 ]  range over seeds and leads: 0.06-0.45
+    F1 at validation threshold   : [0.241 0.217 0.173 0.196 0.198 0.156 0.064]
+    F1 at test-selected threshold: [0.341 0.324 0.28  0.245 0.272 0.206 0.171]  (threshold [0.01 0.01 0.01 0.03 0.02 0.04 0.01] )
+  MLP
+    validation-selected threshold: [0.03 0.03 0.03 0.03 0.03 0.03 0.03]  range over seeds and leads: 0.02-0.08
+    F1 at validation threshold   : [0.265 0.235 0.211 0.202 0.213 0.133 0.105]
+    F1 at test-selected threshold: [0.339 0.333 0.298 0.235 0.235 0.187 0.139]  (threshold [0.01 0.01 0.01 0.04 0.04 0.05 0.01] )
+  Gradient-boosted trees
+    validation-selected threshold: [0.725 0.095 0.1   0.39  0.185 0.185 0.15 ]  range over seeds and leads: 0.01-0.91
+    F1 at validation threshold   : [0.25  0.092 0.142 0.    0.024 0.182 0.099]
+    F1 at test-selected threshold: [0.453 0.459 0.462 0.287 0.254 0.233 0.173]  (threshold [0.02 0.01 0.06 0.04 0.01 0.06 0.12] )

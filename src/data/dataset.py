@@ -55,7 +55,7 @@ class DataConfig:
     add_mask_channel: bool = False         # extra channel flagging imputed values
     require_full_window: bool = True
     # Nodes that may be absent without discarding the sample; the corresponding
-    # task simply receives mask = 0.  Chl-a is optional because the monitoring network
+    # task simply receives mask = 0.  Chl-a is optional because the NIFS network
     # recorded NO Chl-a at all in 2015 and none at 4 stations in 2020, while those
     # station-days still carry a usable red-tide label.
     optional_nodes: tuple = ("chl",)
@@ -68,15 +68,7 @@ class DataConfig:
     stations: tuple = ()                   # optional station subset
     event_radius: int = 2                  # h in Eq. (1)
     seed: int = 0
-    qc: str = "none"                       # {"none", "physical"}  sensor-fault screen (revision, R2-m1)
-    # Extra input channels broadcast to every node (revision v13 stage-1 candidates).
-    # Every model consumes them through in_channels, so the comparison stays fair.
-    #   "doy"    : sin/cos of the calendar day-of-year of each window day (explicit
-    #              seasonality; the day-of-year climatology is the strongest F1 row)
-    #   "rthist" : red-tide history beyond the input window, known at each window
-    #              day: min(days since last positive, 60)/60 and positives in the
-    #              previous 30 days / 30.  Unknown-label days count as non-positive.
-    extra_feats: tuple = ()
+
 
 @dataclass
 class Bundle:
@@ -89,10 +81,8 @@ class Bundle:
     station: np.ndarray
     date: np.ndarray
     split: np.ndarray
-    event_adj: np.ndarray                  # bool, member of event-adjacent subset (anchored on the D+1 target day; legacy)
+    event_adj: np.ndarray                  # bool, member of event-adjacent subset
     stations: list = field(default_factory=list)
-    event_adj_h: np.ndarray = None         # bool (n, H): the D+h TARGET day lies within +-radius of a positive day
-                                           # (revision, R2-m5: every horizon is scored on its own event window)
     scaler: dict = field(default_factory=dict)
     A: np.ndarray = None                   # binary variable adjacency (N, N)
     W: np.ndarray = None                   # |Pearson r| affinity (N, N)
@@ -109,8 +99,6 @@ class Bundle:
             m_cls=self.m_cls, m_reg=self.m_reg, station=self.station,
             date=self.date.astype("datetime64[D]").astype(np.int64),
             split=self.split, event_adj=self.event_adj,
-            event_adj_h=(self.event_adj_h if self.event_adj_h is not None
-                         else np.repeat(self.event_adj[:, None], self.y_cls.shape[1], 1)),
             stations=np.array(self.stations, dtype=object),
             A=self.A, W=self.W, cfg=json.dumps(self.cfg),
             scaler=json.dumps(self.scaler),
@@ -126,8 +114,6 @@ class Bundle:
             event_adj=z["event_adj"], stations=list(z["stations"]),
             scaler=json.loads(str(z["scaler"])), A=z["A"], W=z["W"],
             cfg=json.loads(str(z["cfg"])),
-            event_adj_h=(z["event_adj_h"] if "event_adj_h" in z.files
-                         else np.repeat(z["event_adj"][:, None], z["y_cls"].shape[1], 1)),
         )
 
 
@@ -215,33 +201,6 @@ def block_adjacency(A_var: np.ndarray, k: int) -> np.ndarray:
     return A
 
 
-def apply_physical_qc(df: pd.DataFrame) -> pd.DataFrame:
-    """Sensor-fault screen applied to the DAILY table before standardisation (revision, R2-m1).
-
-    The archive contains readings that are not physically plausible for coastal water
-    (pH = 0, DO = 0, EC = 0 with salinity = 0, negative Chl-a). They are sensor
-    outages rather than observations, and +-6 sigma winsorisation only bounds them.
-    Thresholds are deliberately loose so that genuine extremes (estuarine low salinity,
-    hypoxia with DO ~ 0.5 mg/L, bloom Chl-a > 100 ug/L) are kept.
-    """
-    df = df.copy()
-    flags = {
-        "ph":  (df["ph"] < 5.0) | (df["ph"] > 10.0),
-        "do":  df["do"] <= 0.0,
-        "ec":  df["ec"] <= 0.0,              # EC = 0 and salinity = 0 co-occur: sensor off
-        "chl": df["chl"] < 0.0,
-    }
-    n = {}
-    for v, f in flags.items():
-        n[v] = int(f.sum())
-        df.loc[f, v] = np.nan
-        if v == "ec":
-            df.loc[f, "salinity"] = np.nan
-    print(f"[qc=physical] station-days set to missing: pH {n['ph']}, DO {n['do']}, "
-          f"EC(+salinity) {n['ec']}, Chl-a {n['chl']}")
-    return df
-
-
 def build(cfg: DataConfig) -> Bundle:
     global WQ_VARS, NODE_VARS, CHL_IDX, RT_IDX
     WQ_VARS = list(cfg.variables)
@@ -249,8 +208,6 @@ def build(cfg: DataConfig) -> Bundle:
     CHL_IDX, RT_IDX = NODE_VARS.index("chl"), NODE_VARS.index("redtide")
 
     df = pd.read_csv(cfg.daily_path, parse_dates=["date"])
-    if cfg.qc == "physical":
-        df = apply_physical_qc(df)
     if cfg.stations:
         df = df[df["station"].isin(list(cfg.stations))]
     df = df[df["year"].isin(tuple(cfg.train_years) + tuple(cfg.val_years) + tuple(cfg.test_years))]
@@ -310,32 +267,11 @@ def build(cfg: DataConfig) -> Bundle:
         else:
             chl_z = z_unclipped[:, WQ_VARS.index("chl")]
 
-        # ---- extra channels (revision v13): computed per calendar day, causal ----
-        extra = []
-        if "doy" in cfg.extra_feats:
-            doy = sub["date"].dt.dayofyear.to_numpy(np.float64)
-            ang = 2.0 * np.pi * (doy - 1.0) / 365.25
-            extra += [np.sin(ang), np.cos(ang)]
-        if "rthist" in cfg.extra_feats:
-            posday = (lab_valid & (lab_f > 0.5)).astype(np.int64)
-            since = np.full(len(posday), 60.0)
-            last = None
-            for i in range(len(posday)):
-                if posday[i]:
-                    last = i          # day i itself counts: "since" is 0 on a positive day
-                if last is not None:
-                    since[i] = min(float(i - last), 60.0)
-            csum = np.concatenate([[0], np.cumsum(posday)])
-            n30 = np.array([csum[i + 1] - csum[max(0, i + 1 - 30)] for i in range(len(posday))],
-                           np.float64)
-            extra += [since / 60.0, n30 / 30.0]
-        extra = np.stack(extra, axis=1).astype(np.float32) if extra else np.zeros((len(sub), 0), np.float32)
-
         per[s] = dict(
             dates=sub["date"].to_numpy("datetime64[D]"),
             years=sub["date"].dt.year.to_numpy(),
             nodes=nodes, ok=node_ok, chl_raw=chl_raw, chl_z=chl_z,
-            lab_f=lab_f, lab_valid=lab_valid, extra=extra,
+            lab_f=lab_f, lab_valid=lab_valid,
             ev=_event_adjacent_days(sub["date"].to_numpy("datetime64[D]"),
                                     np.where(lab_valid, lab_f, 0), cfg.event_radius),
             pos={d: i for i, d in enumerate(sub["date"].to_numpy("datetime64[D]"))})
@@ -350,7 +286,6 @@ def build(cfg: DataConfig) -> Bundle:
             print(f"   {s} -> {', '.join(nbrs[s])}")
 
     Xs, ycs, yrs, yrraw, mcs, mrs, st_ix, dts, sps, evs = [], [], [], [], [], [], [], [], [], []
-    evs_h = []                                            # per-horizon event membership (revision)
     NV = len(NODE_VARS)
 
     # ---------------- pass 2: windows, with neighbour blocks ----------------- #
@@ -388,10 +323,6 @@ def build(cfg: DataConfig) -> Bundle:
             if cfg.add_mask_channel:
                 xm = np.concatenate(blocks_m, axis=1)[:, :, None].astype(np.float32)
                 xc = np.concatenate([xc, xm], axis=2)
-            if P["extra"].shape[1]:
-                # (T, F) -> (T, N_total, F): the same calendar/history value on every node
-                xe = np.repeat(P["extra"][win][:, None, :], xv.shape[1], axis=1)
-                xc = np.concatenate([xc, xe], axis=2)
 
             hz = np.arange(1, H + 1)
             tgt = t + hz
@@ -413,14 +344,13 @@ def build(cfg: DataConfig) -> Bundle:
             dts.append(P["dates"][t + 1])
             sps.append(sp)
             evs.append(bool(P["ev"][t + 1]))
-            evs_h.append([bool(P["ev"][t + h]) for h in hz])    # t + H < D by the loop bound
 
     b = Bundle(
         X=np.stack(Xs), y_cls=np.stack(ycs), y_reg=np.stack(yrs),
         y_reg_raw=np.stack(yrraw), m_cls=np.stack(mcs), m_reg=np.stack(mrs),
         station=np.asarray(st_ix, np.int64), date=np.asarray(dts, "datetime64[D]"),
         split=np.asarray(sps), event_adj=np.asarray(evs), stations=stations,
-        scaler=scaler, cfg=asdict(cfg), event_adj_h=np.asarray(evs_h, dtype=bool),
+        scaler=scaler, cfg=asdict(cfg),
     )
     NV = len(NODE_VARS)
     Wv, Av = build_variable_graph(b, cfg.corr_threshold, getattr(cfg, "knn_k", 0), NV)
@@ -555,13 +485,6 @@ if __name__ == "__main__":
     ap.add_argument("--variables", default=",".join(WQ_VARS),
                     help="comma-separated node set; 'chl' must be present")
     ap.add_argument("--stations", default="", help="optional comma-separated subset")
-    ap.add_argument("--qc", default="none", choices=["none", "physical"],
-                    help="physical: blank pH outside 5-10, DO<=0, EC<=0 (+salinity), Chl-a<0 "
-                         "before standardisation (revision, R2-m1)")
-    ap.add_argument("--extra_feats", default="",
-                    help="comma-separated extra input channels broadcast to every node: "
-                         "doy (day-of-year sin/cos), rthist (days since last red tide, "
-                         "30-day positive count)")
     a = ap.parse_args()
 
     cfg = DataConfig(daily_path=a.daily, impute=a.impute, max_ffill=a.max_ffill,
@@ -569,8 +492,7 @@ if __name__ == "__main__":
                      knn_k=a.knn, station_knn=a.station_knn,
                      log_target=a.log_target, T=a.T,
                      variables=tuple(a.variables.split(",")),
-                     stations=tuple(s for s in a.stations.split(",") if s), qc=a.qc,
-                     extra_feats=tuple(f for f in a.extra_feats.split(",") if f))
+                     stations=tuple(s for s in a.stations.split(",") if s))
     b = build(cfg)
     b.save(a.out)
 
@@ -582,10 +504,7 @@ if __name__ == "__main__":
               f"  stations={len(np.unique(b.station[i]))}")
     te = b.idx("test")
     ea = te[b.event_adj[te] & b.m_cls[te, 0]]
-    print(f"event-adjacent test subset (legacy, D+1-anchored): n={len(ea)}  positives={int(b.y_cls[ea,0].sum())}")
-    for hi in range(b.y_cls.shape[1]):
-        m = b.event_adj_h[te, hi] & b.m_cls[te, hi]
-        print(f"  target-anchored D+{hi+1}: n={int(m.sum()):4d}  positives={int(b.y_cls[te][m, hi].sum()):3d}")
+    print(f"event-adjacent test subset: n={len(ea)}  positives={int(b.y_cls[ea,0].sum())}")
     print("\nvariable graph (|r| >= tau):")
     K = int(b.cfg.get("station_knn", 0))
     lbl = ([f"{v}" for v in NODE_VARS] +

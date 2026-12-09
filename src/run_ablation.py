@@ -56,55 +56,28 @@ from .run_table3 import COMPACT_WIDTH, seed_guard, write_manifest
 H = [f"D+{h}" for h in range(1, 8)]
 
 # dataset-side knobs -> bundle;  model-side knobs -> train.py flags
-# Revision (v13): the REFERENCE is the final 9-node model (= main-table row, reused);
-# every other row changes exactly one ingredient relative to it.  Model-side knobs
-# (station_emb, lam, residual) are train.py flags; dataset-side knobs rebuild the bundle.
 CONFIGS = {
-    "full":              dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8),
-    "plus_station_graph": dict(knn=2, station_knn=2, log_target=True,  T=10, station_emb=8),
-    "no_log_target":     dict(knn=2, station_knn=0, log_target=False, T=10, station_emb=8),
-    "window_5":          dict(knn=2, station_knn=0, log_target=True,  T=5,  station_emb=8),
-    "no_station_emb":    dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=0),
-    # optional rows (reviewer-driven): multi-task weight and a persistence-anchored head
-    "lam_0.2":           dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, lam=0.2),
-    "lam_2.0":           dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, lam=2.0),
-    "residual_head":     dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, residual=True),
-    # stage-1 candidates (revision v13): extra input channels and class weighting.
-    # Chosen on the 2019 validation split only (analysis/08_validation_selection.py).
-    "plus_doy":          dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, feats="doy"),
-    "plus_rthist":       dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, feats="rthist"),
-    "plus_doy_rthist":   dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, feats="doy,rthist"),
-    "wbce":              dict(knn=2, station_knn=0, log_target=True,  T=10, station_emb=8, cls_loss="wbce"),
+    "full":             dict(knn=2, station_knn=2, log_target=True, T=10, station_emb=8),
+    "no_station_graph": dict(knn=2, station_knn=0, log_target=True, T=10, station_emb=8),
+    "no_log_target":    dict(knn=2, station_knn=2, log_target=False, T=10, station_emb=8),
+    "window_5":         dict(knn=2, station_knn=2, log_target=True, T=5,  station_emb=8),
+    "no_station_emb":   dict(knn=2, station_knn=2, log_target=True, T=10, station_emb=0),
 }
 LABEL = {
-    "full": "final configuration (reference)",
-    "plus_station_graph": "+ neighbouring-station nodes (spatial extension)",
+    "full": "v11 full configuration",
+    "no_station_graph": "− station (spatial) graph",
     "no_log_target": "− log1p target",
     "window_5": "− 10-day window (T=5)",
     "no_station_emb": "− station embedding",
-    "lam_0.2": "λ = 0.2 (reference 0.8)",
-    "lam_2.0": "λ = 2.0 (reference 0.8)",
-    "residual_head": "Chl-a head predicts increment w.r.t. day D (persistence-anchored)",
-    "plus_doy": "+ day-of-year sin/cos input channels (explicit seasonality)",
-    "plus_rthist": "+ red-tide history channels (days since last positive, 30-day count)",
-    "plus_doy_rthist": "+ seasonality + red-tide history channels",
-    "wbce": "class-weighted BCE (pos_weight = N-/N+)",
 }
-CORE = ["full", "plus_station_graph", "no_log_target", "window_5", "no_station_emb"]
-STAGE1 = ["plus_doy", "plus_rthist", "plus_doy_rthist", "residual_head", "lam_0.2", "lam_2.0", "wbce"]
 DIVERGE_R2 = -1.0
 COLLAPSE_F1 = 0.02
 
 
 def bundle_path(cfg, outdir="outputs"):
-    key = (f"bundle_ab_k{cfg['knn']}_s{cfg['station_knn']}"
-           f"_l{int(cfg['log_target'])}_T{cfg['T']}_qc")
-    feats = cfg.get("feats", "")
-    if feats:
-        key += "_f" + feats.replace(",", "-")
-    elif cfg["station_knn"] == 0 and cfg["log_target"] and cfg["T"] == 10 and cfg["knn"] == 2:
-        return os.path.join(outdir, "bundle_main.npz")       # identical to the main-table bundle
-    return os.path.join(outdir, key + ".npz")
+    return os.path.join(
+        outdir, f"bundle_ab_k{cfg['knn']}_s{cfg['station_knn']}"
+                f"_l{int(cfg['log_target'])}_T{cfg['T']}.npz")
 
 
 def ensure_bundle(cfg, daily="outputs/daily_station_day.csv", dry=False):
@@ -118,15 +91,13 @@ def ensure_bundle(cfg, daily="outputs/daily_station_day.csv", dry=False):
         elif not os.path.exists(pq):
             raise SystemExit(f"ERROR: {daily} 도 {pq} 도 없습니다")
     cmd = [sys.executable, "-m", "src.data.dataset", "--daily", daily,
-           "--out", p, "--impute", "ffill", "--mask_channel", "--qc", "physical",
+           "--out", p, "--impute", "ffill", "--mask_channel",
            "--T", str(cfg["T"])]
     cmd += ["--knn", str(cfg["knn"])] if cfg["knn"] > 0 else ["--tau", "0.30"]
     if cfg["station_knn"] > 0:
         cmd += ["--station_knn", str(cfg["station_knn"])]
     if cfg["log_target"]:
         cmd.append("--log_target")
-    if cfg.get("feats"):
-        cmd += ["--extra_feats", cfg["feats"]]
     if dry:
         print("   would build:", " ".join(cmd))
         return p, True
@@ -136,19 +107,13 @@ def ensure_bundle(cfg, daily="outputs/daily_station_day.csv", dry=False):
 
 
 def job_cmd(key, cfg, seed, a, bundle, device):
-    cmd = [sys.executable, "-m", "src.train",
-           "--bundle", bundle, "--outdir", a.outdir, "--tag", f"{key}_s{seed}",
-           "--model", "mthab", "--reg_loss", "mse", "--cls_loss", cfg.get("cls_loss", "bce"),
-           "--channels", a.channels, "--epochs", str(a.epochs),
-           "--patience", str(a.patience), "--batch_size", str(a.batch_size),
-           "--select_metric", "auprc", "--seed", str(seed),
-           "--station_emb", str(cfg["station_emb"]), "--device", device,
-           "--save_state", "--save_val_preds", "--perm_importance", "5"]
-    if "lam" in cfg:
-        cmd += ["--lam", str(cfg["lam"])]
-    if cfg.get("residual"):
-        cmd.append("--residual")
-    return cmd
+    return [sys.executable, "-m", "src.train",
+            "--bundle", bundle, "--outdir", a.outdir, "--tag", f"{key}_s{seed}",
+            "--model", "mthab", "--reg_loss", "mse", "--cls_loss", "bce",
+            "--channels", a.channels, "--epochs", str(a.epochs),
+            "--patience", str(a.patience), "--batch_size", str(a.batch_size),
+            "--select_metric", "auprc", "--seed", str(seed),
+            "--station_emb", str(cfg["station_emb"]), "--device", device]
 
 
 # --------------------------------------------------------------------------- #
@@ -210,19 +175,10 @@ def main():
                          "are used for the `full` row, saving 10 runs.")
     ap.add_argument("--force", action="store_true", help="retrain even if present")
     ap.add_argument("--dry_run", action="store_true")
-    ap.add_argument("--extended", action="store_true",
-                    help="also run the optional rows (lambda sweep, residual head)")
-    ap.add_argument("--stage1", action="store_true",
-                    help="run the revision stage-1 candidate rows only (validation-selected)")
     a = ap.parse_args()
     seed_guard(a.seeds, "run_ablation")
 
-    if a.only:
-        keys = [k for k in CONFIGS if k in a.only.split(",")]
-    elif a.stage1:
-        keys = ["full"] + STAGE1
-    else:
-        keys = [k for k in CONFIGS if (k in CORE or a.extended)]
+    keys = [k for k in CONFIGS if not a.only or k in a.only.split(",")]
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.outdir, exist_ok=True)
 

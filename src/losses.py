@@ -107,11 +107,10 @@ class MultiTaskObjective(nn.Module):
                  weighting="fixed", lam: float = 0.8, temperature: float = 2.0,
                  graph_l1: float = 0.0, horizon_weights=None, cls_weight: float = 1.0):
         super().__init__()
+        # cls_weight = 0 -> regression-only single-task control; lam = 0 -> classification-only
+        self.cls_weight = cls_weight
         self.cls_loss, self.reg_loss = cls_loss, reg_loss
         self.weighting, self.lam, self.temp = weighting, lam, temperature
-        # cls_weight = 0 -> regression-only single-task control; lam = 0 -> classification-only
-        # (revision, R2-M2). Both heads stay in the graph so the architecture is identical.
-        self.cls_weight = cls_weight
         self.graph_l1 = graph_l1
         self.log_var = nn.Parameter(torch.zeros(2))
         self.register_buffer("hist", torch.ones(2, 2))          # DWA loss history

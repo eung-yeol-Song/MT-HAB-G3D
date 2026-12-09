@@ -1,0 +1,63 @@
+red tide: multi-task vs classification-only (median over seeds of the seed mean over D+1..D+7)
+  F1         multi-task 0.194 (seed mean 0.178-0.208, sd 0.010) | single-task 0.177 (0.140-0.188, sd 0.013) | mean diff +0.019 | multi-task better in 8/10 seeds, 51/70 cells, Wilcoxon p 0.010
+             by lead, seed median: multi-task 0.255 0.243 0.182 0.229 0.191 0.137 0.088 | single-task 0.241 0.217 0.173 0.196 0.198 0.156 0.064
+             cells where multi-task is better, by lead: [6, 8, 8, 10, 6, 4, 9]
+  precision  multi-task 0.323 (seed mean 0.249-0.417, sd 0.057) | single-task 0.278 (0.212-0.341, sd 0.041) | mean diff +0.046 | multi-task better in 8/10 seeds, 47/70 cells, Wilcoxon p 0.037
+             by lead, seed median: multi-task 0.500 0.519 0.420 0.392 0.223 0.133 0.087 | single-task 0.500 0.398 0.326 0.250 0.222 0.154 0.057
+             cells where multi-task is better, by lead: [4, 7, 8, 10, 6, 3, 9]
+  POD        multi-task 0.148 (seed mean 0.125-0.190, sd 0.025) | single-task 0.139 (0.107-0.172, sd 0.018) | mean diff +0.015 | multi-task better in 6/10 seeds, 27/70 cells, Wilcoxon p 0.322
+             by lead, seed median: multi-task 0.182 0.156 0.111 0.160 0.159 0.132 0.071 | single-task 0.159 0.144 0.111 0.160 0.182 0.158 0.071
+             cells where multi-task is better, by lead: [5, 5, 3, 2, 5, 3, 4]
+  AUPRC      multi-task 0.248 (seed mean 0.229-0.299, sd 0.021) | single-task 0.237 (0.227-0.300, sd 0.022) | mean diff +0.010 | multi-task better in 8/10 seeds, 44/70 cells, Wilcoxon p 0.232
+             by lead, seed median: multi-task 0.382 0.350 0.320 0.226 0.194 0.142 0.128 | single-task 0.382 0.346 0.298 0.209 0.195 0.142 0.098
+             cells where multi-task is better, by lead: [5, 6, 8, 7, 4, 5, 9]
+  MCC        multi-task 0.089 (seed mean 0.044-0.129, sd 0.031) | single-task 0.058 (0.010-0.087, sd 0.026) | mean diff +0.032 | multi-task better in 8/10 seeds, 47/70 cells, Wilcoxon p 0.020
+             by lead, seed median: multi-task 0.147 0.146 0.085 0.168 0.093 0.009 -0.006 | single-task 0.147 0.075 0.019 0.066 0.077 0.033 -0.044
+             cells where multi-task is better, by lead: [4, 7, 8, 10, 6, 3, 9]
+  TSS        multi-task 0.061 (seed mean 0.030-0.078, sd 0.017) | single-task 0.043 (0.009-0.053, sd 0.017) | mean diff +0.021 | multi-task better in 8/10 seeds, 51/70 cells, Wilcoxon p 0.020
+             by lead, seed median: multi-task 0.094 0.088 0.055 0.112 0.084 0.010 -0.006 | single-task 0.093 0.050 0.010 0.053 0.069 0.033 -0.053
+             cells where multi-task is better, by lead: [5, 9, 8, 10, 7, 3, 9]
+  AUPRC_full multi-task 0.094 (seed mean 0.071-0.140, sd 0.023) | single-task 0.119 (0.088-0.137, sd 0.016) | mean diff -0.012 | multi-task better in 3/10 seeds, 22/70 cells, Wilcoxon p 0.232
+             by lead, seed median: multi-task 0.189 0.159 0.116 0.087 0.063 0.041 0.037 | single-task 0.217 0.165 0.126 0.096 0.085 0.058 0.047
+             cells where multi-task is better, by lead: [2, 4, 4, 4, 2, 2, 4]
+  AUROC_full multi-task 0.722 (seed mean 0.652-0.769, sd 0.037) | single-task 0.803 (0.742-0.882, sd 0.047) | mean diff -0.086 | multi-task better in 1/10 seeds, 7/70 cells, Wilcoxon p 0.004
+             by lead, seed median: multi-task 0.737 0.735 0.741 0.727 0.710 0.680 0.712 | single-task 0.836 0.825 0.819 0.801 0.795 0.767 0.769
+             cells where multi-task is better, by lead: [1, 1, 2, 1, 1, 1, 0]
+  FA_month   multi-task 0.146 (seed mean 0.100-0.323, sd 0.077) | single-task 0.129 (0.095-0.248, sd 0.043) | mean diff +0.031 | multi-task better in 3/10 seeds, 32/70 cells, Wilcoxon p 0.193
+             by lead, seed median: multi-task 0.177 0.090 0.090 0.086 0.144 0.238 0.210 | single-task 0.082 0.094 0.115 0.119 0.140 0.136 0.173
+             cells where multi-task is better, by lead: [1, 7, 5, 8, 4, 3, 4]
+  F1 cells, MT-HAB-G3D (proposed): zero 0/70; range 0.065-0.316; per-lead s.d. across seeds 0.026 0.024 0.029 0.017 0.040 0.017 0.027
+     per-seed mean F1 0.194 0.208 0.207 0.193 0.199 0.187 0.181 0.198 0.187 0.178
+     per-seed mean POD 0.183 0.188 0.190 0.144 0.162 0.133 0.132 0.153 0.125 0.132
+  F1 cells, MT-HAB-G3D (cls only): zero 0/70; range 0.061-0.290; per-lead s.d. across seeds 0.027 0.024 0.016 0.027 0.030 0.029 0.010
+     per-seed mean F1 0.172 0.182 0.175 0.180 0.172 0.179 0.188 0.140 0.175 0.179
+     per-seed mean POD 0.128 0.152 0.154 0.142 0.126 0.139 0.172 0.107 0.132 0.139
+Chl-a: multi-task vs regression-only
+  RMSE       multi-task 3.308 (seed mean 3.241-3.600, sd 0.131) | single-task 3.347 (3.203-3.705, sd 0.141) | mean diff +0.004 | multi-task better in 3/10 seeds, 28/70 cells, Wilcoxon p 0.625
+             by lead, seed median: multi-task 2.674 3.022 3.276 3.400 3.505 3.628 3.724 | single-task 2.584 2.995 3.270 3.428 3.518 3.681 3.775
+             cells where multi-task is better, by lead: [5, 4, 3, 3, 4, 4, 5]
+  PeakRMSE   multi-task 9.132 (seed mean 8.956-9.858, sd 0.326) | single-task 9.230 (9.036-10.266, sd 0.363) | mean diff -0.039 | multi-task better in 4/10 seeds, 34/70 cells, Wilcoxon p 0.846
+             by lead, seed median: multi-task 7.618 8.422 9.085 9.320 9.543 9.961 10.296 | single-task 7.438 8.472 9.106 9.442 9.753 10.162 10.389
+             cells where multi-task is better, by lead: [2, 5, 4, 4, 6, 6, 7]
+  R2         multi-task 0.434 (seed mean 0.332-0.455, sd 0.045) | single-task 0.418 (0.284-0.469, sd 0.052) | mean diff +0.001 | multi-task better in 4/10 seeds, 28/70 cells, Wilcoxon p 0.695
+             by lead, seed median: multi-task 0.622 0.520 0.448 0.411 0.377 0.335 0.300 | single-task 0.647 0.528 0.450 0.402 0.372 0.315 0.281
+             cells where multi-task is better, by lead: [5, 4, 3, 3, 4, 4, 5]
+  TA1        multi-task 0.562 (seed mean 0.507-0.596, sd 0.029) | single-task 0.568 (0.518-0.596, sd 0.022) | mean diff -0.010 | multi-task better in 4/10 seeds, 32/70 cells, Wilcoxon p 0.432
+             by lead, seed median: multi-task 0.635 0.596 0.564 0.548 0.531 0.526 0.520 | single-task 0.695 0.626 0.580 0.558 0.530 0.515 0.506
+             cells where multi-task is better, by lead: [4, 4, 5, 4, 5, 5, 5]
+     per-seed mean RMSE MT-HAB-G3D (proposed): 3.281 3.270 3.492 3.600 3.276 3.477 3.247 3.496 3.241 3.336
+     per-seed mean RMSE MT-HAB-G3D (reg only): 3.203 3.269 3.344 3.360 3.434 3.447 3.705 3.249 3.350 3.316
+Benjamini-Hochberg over the 13 tests on the D+1..D+7 mean:
+  F1         vs MT-HAB-G3D (cls only)  p 0.010  q 0.063
+  precision  vs MT-HAB-G3D (cls only)  p 0.037  q 0.096
+  POD        vs MT-HAB-G3D (cls only)  p 0.322  q 0.465
+  AUPRC      vs MT-HAB-G3D (cls only)  p 0.232  q 0.378
+  MCC        vs MT-HAB-G3D (cls only)  p 0.020  q 0.063
+  TSS        vs MT-HAB-G3D (cls only)  p 0.020  q 0.063
+  AUPRC_full vs MT-HAB-G3D (cls only)  p 0.232  q 0.378
+  AUROC_full vs MT-HAB-G3D (cls only)  p 0.004  q 0.051
+  FA_month   vs MT-HAB-G3D (cls only)  p 0.193  q 0.378
+  RMSE       vs MT-HAB-G3D (reg only)  p 0.625  q 0.739
+  PeakRMSE   vs MT-HAB-G3D (reg only)  p 0.846  q 0.846
+  R2         vs MT-HAB-G3D (reg only)  p 0.695  q 0.753
+  TA1        vs MT-HAB-G3D (reg only)  p 0.432  q 0.561
